@@ -10,7 +10,8 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - **Fixture types**: pick a new fixture from a list of built-in types, or save your own channel maps as named types
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
-- **Pads**: big colored buttons for your favorite scenes, shows and effects; each one stays on, or works only while you hold it
+- **Palettes**: save just a position or just a color and mix them freely; scenes made with a palette follow it when you change it
+- **Pads**: big colored buttons for your favorite scenes, shows, effects and palettes; each one stays on, or works only while you hold it
 - Movement effects (circle, figure 8, wave, sweep) and color effects (rainbow, chase, pulse) with adjustable size and speed; they can be saved in scenes
 - Master dimmer and master speed for everything at once
 - Tap tempo: tap to the music and the effects follow the beat
@@ -217,9 +218,17 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 - Effects run on the fixtures selected when you tapped the effect button. *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
 - The *Stop* button stops the show and the effects. Fast pulsing can trigger seizures in people with photosensitive epilepsy.
 
-**Pads:** the *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a movement or a color effect. You can also set its name, color and, for effects, the size and speed. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
+**Palettes:** a scene stores everything, a palette only a part of it. On the *Live* tab, **＋ Position** under the pad saves where the selected fixtures point, and **＋ Color** under the color buttons saves the current color.
+- Tap a palette to set it on the selected fixtures. Everything else stays as it is, a running circle too.
+- A position is stored separately for each fixture; a color works on any fixture.
+- If a palette is in use (highlighted) when you save a scene, the scene follows it. When the lamp moves to another place, set the new spot on the pad, tap **⋯** and then **Update** next to the position: every scene made with it now goes to the new spot. Scenes saved earlier, or without a palette, do not change.
+- Under **⋯** you can also rename or delete palettes. Scenes keep their look when a palette is deleted.
+- Up to 64 palettes; they are part of the backup file.
+
+**Pads:** the *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement or a color effect. You can also set its name, color and, for effects, the size and speed. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
 - *Stays on*: the first tap turns the pad on, the second one turns it off. For a scene or a show “off” means that the light (the laser too) goes out and the effects stop, while the head stays where it is. Lit pads show what is on.
 - *While held* (dashed border): works only while your finger is on it, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
+- A saved position or color stays until you choose something else; a second tap does not turn it off.
 - A movement and a color effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
 - Held pads can flash quickly. Flashing light can trigger seizures in people with photosensitive epilepsy.
 

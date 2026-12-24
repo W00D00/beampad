@@ -5,7 +5,8 @@
 // - Web UI (index_html.h), WebSocket for live control
 // - Scenes and shows stored in flash (LittleFS), playback without a phone, autoplay on boot
 // - Movement and color effects on top of the live values, scenes and shows, timed by a tap tempo
-// - Pads: big buttons that start a scene, a show or an effect; they latch, or work only while held down
+// - Palettes: saved positions and colors; scenes made with one follow it when it changes
+// - Pads: big buttons that start a scene, a show, an effect or a palette; they latch, or work only while held down
 // - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
@@ -39,7 +40,8 @@
 #define MAXFIX 16       // max fixtures
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
-#define FW_VERSION "1.10.0"
+#define MAXPALS 64
+#define FW_VERSION "1.11.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -54,20 +56,28 @@ struct MoveFx  { uint8_t type = MV_OFF; uint8_t size = 30; uint8_t beats = 8; ui
 struct ColorFx { uint8_t type = CO_OFF; uint8_t beats = 4; uint16_t mask = 0; };
 struct Fx      { MoveFx m; ColorFx c; };
 
+// Palette: only a position (per fixture) or only a color (the same for every fixture)
+struct PalPos  { bool set; uint16_t pan, tilt; };     // 16-bit values
+#define PALCOLS 7
+static const char *PAL_TYPES[PALCOLS] = { "red", "green", "blue", "white", "amber", "uv", "color" };
+struct Palette { String id; bool color; std::vector<PalPos> pos; int16_t col[PALCOLS]; };   // col: -1 = not stored
+
 struct Scene   {
   String id; String name;
   std::vector<int16_t> v;      // -1 = not stored (use default), -2 = end of fixture
+  std::vector<String> posPal, colPal;   // per fixture: the palettes it was made with ("" = none); they override v
   bool hasFx = false; Fx fx;   // scenes saved before 1.9 have no effects stored: they leave the running ones alone
 };
 struct Step    { String sceneId; uint32_t fade; uint32_t hold; };
 struct Show    { String id; String name; bool loop; std::vector<Step> steps; };
 
-enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR };
+enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR, PAD_PALETTE };
 struct Pad     {
   String id; PadKind kind;
-  String ref;                  // scene or show id
+  String ref;                  // scene, show or palette id
+  uint16_t mask;               // palette: fixtures, 0 = all
   bool hold;                   // true: works only while held down
-  uint32_t fade;               // scene: fade time in ms
+  uint32_t fade;               // scene, palette: fade time in ms
   Fx fx;                       // effect: only the movement or the color half is used; mask 0 = every fixture that can do it
 };
 
@@ -86,7 +96,8 @@ struct Config {
 std::vector<Scene> scenes;
 std::vector<Show> shows;
 std::vector<Pad> pads;
-String rawConfig, rawScenes = "[]", rawShows = "[]", rawPads = "[]";
+std::vector<Palette> pals;
+String rawConfig, rawScenes = "[]", rawShows = "[]", rawPads = "[]", rawPals = "[]";
 
 // ---------------------------------------------------------------- Live state
 SemaphoreHandle_t mtx;
@@ -125,6 +136,9 @@ int stepIdx = 0;
 bool inHold = false;
 uint32_t phaseStart = 0;
 
+enum PalPart : uint8_t { PP_NONE, PP_POS, PP_COL };
+uint8_t chPart[MAXV];          // which kind of palette sets this channel
+String posRef[MAXFIX], colRef[MAXFIX];   // the palettes each fixture is on now ("" = none, or changed since)
 String curScene;               // the scene that is on now ("" = none, or the light was changed since)
 struct Held { uint32_t client; String pad; uint32_t seen; };
 std::vector<Held> held;        // pads held down now; the last one is active
@@ -266,6 +280,10 @@ bool parseScenes(const String &s, std::vector<Scene> &out) {
       for (JsonVariant x : fv.as<JsonArray>()) if (sc.v.size() < MAXV * 2) sc.v.push_back(x.isNull() ? -1 : constrain(x.as<int>(), 0, 255));
       sc.v.push_back(-2);   // end-of-fixture marker
     }
+    for (JsonVariant q : o["pr"].as<JsonArray>()) {   // [[position palette, color palette], ...]
+      sc.posPal.push_back(String((const char *)(q[0] | "")));
+      sc.colPal.push_back(String((const char *)(q[1] | "")));
+    }
     if (o["fx"].is<JsonObject>()) { sc.hasFx = true; readFx(o["fx"], sc.fx); }
     if (sc.id.length()) out.push_back(sc);
   }
@@ -300,7 +318,8 @@ bool parsePads(const String &s, std::vector<Pad> &out) {
     Pad p;
     p.id = (const char *)(o["id"] | "");
     String k = (const char *)(o["k"] | "");
-    p.kind = k == "show" ? PAD_SHOW : k == "move" ? PAD_MOVE : k == "color" ? PAD_COLOR : PAD_SCENE;
+    p.kind = k == "show" ? PAD_SHOW : k == "move" ? PAD_MOVE : k == "color" ? PAD_COLOR : k == "pal" ? PAD_PALETTE : PAD_SCENE;
+    p.mask = (uint16_t)(o["f"] | 0);
     p.ref = (const char *)(o["ref"] | "");
     p.hold = (o["hold"] | false) && p.kind != PAD_SHOW;
     p.fade = constrain((long)(o["fade"] | 0L), 0L, 60000L);
@@ -310,6 +329,30 @@ bool parsePads(const String &s, std::vector<Pad> &out) {
   return true;
 }
 
+// Position: {"k":"pos","v":[[pan,tilt],null,...]} per fixture, 16 bits; color: {"k":"color","v":{"red":255,...}}
+bool parsePals(const String &s, std::vector<Palette> &out) {
+  JsonDocument d;
+  if (deserializeJson(d, s) || !d.is<JsonArray>()) return false;
+  out.clear();
+  for (JsonObject o : d.as<JsonArray>()) {
+    if (out.size() >= MAXPALS) break;
+    Palette p;
+    p.id = (const char *)(o["id"] | "");
+    p.color = String((const char *)(o["k"] | "")) == "color";
+    if (p.color) {
+      for (int i = 0; i < PALCOLS; i++) p.col[i] = constrain((int)(o["v"][PAL_TYPES[i]] | -1), -1, 255);
+    } else {
+      for (JsonVariant x : o["v"].as<JsonArray>()) {
+        if (p.pos.size() >= MAXFIX) break;
+        p.pos.push_back({ x.is<JsonArray>(), (uint16_t)constrain((int)(x[0] | 0), 0, 65535), (uint16_t)constrain((int)(x[1] | 0), 0, 65535) });
+      }
+    }
+    if (p.id.length()) out.push_back(p);
+  }
+  return true;
+}
+
+int findPal(const String &id)   { for (size_t i = 0; i < pals.size(); i++)   if (pals[i].id == id)   return i; return -1; }
 int findPad(const String &id)   { for (size_t i = 0; i < pads.size(); i++)   if (pads[i].id == id)   return i; return -1; }
 int findScene(const String &id) { for (size_t i = 0; i < scenes.size(); i++) if (scenes[i].id == id) return i; return -1; }
 int findShow(const String &id)  { for (size_t i = 0; i < shows.size(); i++)  if (shows[i].id == id)  return i; return -1; }
@@ -339,6 +382,8 @@ void rebuildChannelTables() {
       chKind[f.off + i] = kd;
       chLight[f.off + i] = kd != K_OTHER;
       chHead[f.off + i] = t.startsWith("pan") || t.startsWith("tilt") || t == "speed";
+      chPart[f.off + i] = t.startsWith("pan") || t.startsWith("tilt") ? PP_POS : PP_NONE;
+      for (auto x : PAL_TYPES) if (t == x) chPart[f.off + i] = PP_COL;
       r |= kd == K_RED; g |= kd == K_GREEN; b |= kd == K_BLUE;
       n.hasDimmer |= kd == K_DIMMER;
       n.hasLight |= kd != K_OTHER && kd != K_LASER;
@@ -362,6 +407,56 @@ void startFade(const uint8_t *target, uint32_t ms) {
 }
 
 void stopShow() { playIdx = -1; }
+
+// ---------------------------------------------------------------- Palettes (call with mtx held)
+// Fixtures among "want" (0 = all) that the palette can set
+uint16_t palMask(const Palette &p, uint16_t want) {
+  uint16_t m = 0;
+  for (size_t k = 0; k < cfg.fx.size(); k++) {
+    if (want && !(want >> k & 1)) continue;
+    if (p.color) {
+      for (size_t c = cfg.fx[k].off, e = c + cfg.fx[k].ch.size(); c < e; c++) if (chPart[c] == PP_COL) m |= 1 << k;
+    } else if (k < p.pos.size() && p.pos[k].set && fixInfo[k].pan >= 0 && fixInfo[k].tilt >= 0) m |= 1 << k;
+  }
+  return m;
+}
+
+// Writes the palette into the channel values of fixture k (which must be in palMask)
+void palValues(const Palette &p, size_t k, uint8_t *t) {
+  if (!p.color) {
+    const FixInfo &i = fixInfo[k];
+    t[i.pan] = p.pos[k].pan >> 8;
+    t[i.tilt] = p.pos[k].tilt >> 8;
+    if (i.panFine >= 0) t[i.panFine] = p.pos[k].pan & 255;
+    if (i.tiltFine >= 0) t[i.tiltFine] = p.pos[k].tilt & 255;
+    return;
+  }
+  const Fixture &f = cfg.fx[k];
+  bool white = false;
+  for (auto &c : f.ch) white |= c.type == "white";
+  int add = white ? 0 : max<int>(p.col[3], 0);          // no white LED: mix the white from red, green and blue
+  for (size_t c = 0; c < f.ch.size(); c++)
+    for (int j = 0; j < PALCOLS; j++)
+      if (f.ch[c].type == PAL_TYPES[j]) {
+        if (j == PALCOLS - 1) { if (p.col[j] >= 0) t[f.off + c] = p.col[j]; }   // color wheel: only if it was stored
+        else t[f.off + c] = min(255, max<int>(p.col[j], 0) + (j < 3 ? add : 0));
+      }
+}
+
+// A color needs some light: raises a zero dimmer
+void dimmerUp(uint8_t *t, uint16_t mask) {
+  for (size_t k = 0; k < cfg.fx.size(); k++)
+    if (mask >> k & 1)
+      for (size_t c = cfg.fx[k].off, e = c + cfg.fx[k].ch.size(); c < e; c++) if (chKind[c] == K_DIMMER && !t[c]) t[c] = 255;
+}
+
+// Ends a color effect that would hide a color palette: the rainbow, or the color steps of a single fixture
+void unhide(const Palette &p, uint16_t mask, Fx &f) {
+  bool paints = f.c.type == CO_RAINBOW || (f.c.type == CO_CHASE && !(f.c.mask & (f.c.mask - 1)));
+  if (p.color && paints && (f.c.mask & mask)) f.c.type = CO_OFF;
+}
+
+void clearRefs() { for (auto &x : posRef) x = ""; for (auto &x : colRef) x = ""; }
 
 // Fixtures a pad's effect runs on
 uint16_t padMask(const Pad &p) {
@@ -389,6 +484,8 @@ void refreshFx() {
   if (flashPad >= 0) {
     const Pad &p = pads[flashPad];
     int si = p.kind == PAD_SCENE ? findScene(p.ref) : -1;
+    int pi = p.kind == PAD_PALETTE ? findPal(p.ref) : -1;
+    if (pi >= 0) unhide(pals[pi], palMask(pals[pi], p.mask), n);
     if (si >= 0) n.c = scenes[si].hasFx ? scenes[si].fx.c : ColorFx();   // a color effect would hide the held scene
     addPadFx(p, n);
   }
@@ -415,11 +512,21 @@ void sceneValues(int si, uint8_t *t) {
     if (fi < cfg.fx.size() && ci < cfg.fx[fi].ch.size() && x >= 0) t[cfg.fx[fi].off + ci] = x;
     ci++;
   }
+  for (size_t k = 0; k < cfg.fx.size(); k++)
+    for (auto *refs : { &scenes[si].posPal, &scenes[si].colPal }) {
+      int pi = k < refs->size() && (*refs)[k].length() ? findPal((*refs)[k]) : -1;
+      if (pi >= 0 && (palMask(pals[pi], 0) >> k & 1)) palValues(pals[pi], k, t);
+    }
 }
 
 void startScene(int si, uint32_t ms) {
   static uint8_t t[MAXV];
   sceneValues(si, t);
+  const Scene &sc = scenes[si];
+  for (size_t k = 0; k < MAXFIX; k++) {
+    posRef[k] = k < sc.posPal.size() && findPal(sc.posPal[k]) >= 0 ? sc.posPal[k] : String();
+    colRef[k] = k < sc.colPal.size() && findPal(sc.colPal[k]) >= 0 ? sc.colPal[k] : String();
+  }
   startFade(t, ms);
   if (scenes[si].hasFx) setFx(scenes[si].fx);
 }
@@ -502,12 +609,31 @@ void lightUp(uint8_t *v, uint16_t mask) {
   }
 }
 
+// Sets only the position or only the color; everything else, a running fade too, goes on to where it was heading
+void startPalette(int pi, uint16_t want, uint32_t ms) {
+  static uint8_t t[MAXV];
+  const Palette &p = pals[pi];
+  uint16_t mask = palMask(p, want);
+  if (!mask) return;
+  stopShow();
+  curScene = "";
+  memcpy(t, fading ? fadeTo : val, sizeof(t));
+  for (size_t k = 0; k < cfg.fx.size(); k++)
+    if (mask >> k & 1) { palValues(p, k, t); (p.color ? colRef : posRef)[k] = p.id; }
+  if (p.color) dimmerUp(t, mask);
+  startFade(t, ms);
+  Fx n = fxBase;
+  unhide(p, mask, n);
+  setFx(n);
+}
+
 // Fades out the light (the laser too); the head stays where it is
 void lightsOff(uint32_t ms) {
   static uint8_t t[MAXV];
   for (size_t i = 0; i < cfg.total; i++) t[i] = chLight[i] ? 0 : val[i];
   stopShow(); stopFx();
   curScene = "";
+  for (auto &x : colRef) x = "";
   startFade(t, ms);
 }
 
@@ -517,6 +643,12 @@ bool padLit(size_t i) {
   if (p.hold) return false;
   if (p.kind == PAD_SCENE) return playIdx < 0 && curScene.length() && curScene == p.ref;
   if (p.kind == PAD_SHOW) return playIdx >= 0 && shows[playIdx].id == p.ref;
+  if (p.kind == PAD_PALETTE) {
+    int pi = findPal(p.ref);
+    uint16_t m = pi >= 0 ? palMask(pals[pi], p.mask) : 0;
+    for (size_t k = 0; k < MAXFIX; k++) if ((m >> k & 1) && (pals[pi].color ? colRef : posRef)[k] != p.ref) return false;
+    return m;
+  }
   uint16_t mask = padMask(p);
   if (!mask) return false;
   const MoveFx &m = fxBase.m, &pm = p.fx.m;
@@ -536,6 +668,11 @@ void tapPad(int i) {
     if (si >= 0) { stopShow(); startScene(si, p.fade); curScene = p.ref; }
     return;
   }
+  if (p.kind == PAD_PALETTE) {   // stays until something else is chosen
+    int pi = findPal(p.ref);
+    if (pi >= 0) startPalette(pi, p.mask, p.fade);
+    return;
+  }
   uint16_t mask = padMask(p);
   if (!mask) return;
   Fx n = fxBase;
@@ -553,6 +690,7 @@ void updateFlash() {
     int si = findScene(pads[i].ref);
     if (si >= 0) sceneValues(si, flashVal); else i = -1;
   }
+  if (i >= 0 && pads[i].kind == PAD_PALETTE && findPal(pads[i].ref) < 0) i = -1;
   flashPad = i;
   refreshFx();
 }
@@ -583,6 +721,13 @@ void applyFlash(uint8_t *o) {
   if (flashPad < 0) return;
   if (pads[flashPad].kind == PAD_SCENE) { for (size_t i = 0; i < cfg.total; i++) if (!chHead[i]) o[i] = flashVal[i]; }
   else if (pads[flashPad].kind == PAD_COLOR) lightUp(o, fx.c.mask);
+  else if (pads[flashPad].kind == PAD_PALETTE) {
+    int pi = findPal(pads[flashPad].ref);
+    if (pi < 0) return;
+    uint16_t m = palMask(pals[pi], pads[flashPad].mask);
+    for (size_t k = 0; k < cfg.fx.size(); k++) if (m >> k & 1) palValues(pals[pi], k, o);
+    if (pals[pi].color) dimmerUp(o, m);
+  }
 }
 
 void applyDefaults() { startFade(chDef, 0); }
@@ -801,6 +946,8 @@ String stateJson() {
   writeFx(d["fx"].to<JsonObject>(), fxBase);
   JsonArray lit = d["lit"].to<JsonArray>();
   for (size_t i = 0; i < pads.size(); i++) if (padLit(i)) lit.add(pads[i].id);
+  JsonArray pr = d["pr"].to<JsonArray>();   // palettes in use, same form as in a scene
+  for (size_t k = 0; k < cfg.fx.size(); k++) { JsonArray q = pr.add<JsonArray>(); q.add(posRef[k]); q.add(colRef[k]); }
   d["md"] = masterDim;
   d["ms"] = masterSpeed;
   d["bpm"] = lroundf(bpm * 10) / 10.0;
@@ -822,7 +969,12 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     curScene = "";
     for (JsonPair kv : d["v"].as<JsonObject>()) {
       int i = atoi(kv.key().c_str());
-      if (i >= 0 && i < (int)cfg.total) val[i] = constrain(kv.value().as<int>(), 0, 255);
+      if (i < 0 || i >= (int)cfg.total) continue;
+      uint8_t x = constrain(kv.value().as<int>(), 0, 255);
+      if (x != val[i] && chPart[i])          // no longer the palette's position or color
+        for (size_t k = 0; k < cfg.fx.size(); k++)
+          if (i >= cfg.fx[k].off && i < (int)(cfg.fx[k].off + cfg.fx[k].ch.size())) (chPart[i] == PP_POS ? posRef : colRef)[k] = "";
+      val[i] = x;
     }
     stateDirty = true;
   } else if (c == "all") {                  // {"c":"all","v":[...],"fade":0}
@@ -833,11 +985,15 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     for (JsonVariant x : d["v"].as<JsonArray>()) { if (i >= (int)cfg.total) break; t[i++] = constrain(x.as<int>(), 0, 255); }
     startFade(t, d["fade"] | 0);
     curScene = "";
+    clearRefs();
   } else if (c == "scene") {                // {"c":"scene","id":"...","fade":1000}
     int si = findScene(d["id"] | "");
     if (si >= 0) { stopShow(); startScene(si, d["fade"] | 0); curScene = scenes[si].id; }
   } else if (c == "play") {
     playShow(findShow(d["id"] | ""));
+  } else if (c == "pal") {                  // {"c":"pal","id":"...","f":fixture mask (0 = all),"fade":0}
+    int pi = findPal(d["id"] | "");
+    if (pi >= 0) startPalette(pi, (uint16_t)(d["f"] | 0), d["fade"] | 0);
   } else if (c == "pad") {                  // {"c":"pad","id":"..."} = tap; held pads: "down":true (repeated while held), then false
     String id = d["id"] | "";
     int i = findPad(id);
@@ -861,7 +1017,7 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   } else if (c == "blackout") {
     blackout = d["on"] | false; stateDirty = true;
   } else if (c == "defaults") {
-    stopShow(); stopFx(); applyDefaults(); curScene = "";
+    stopShow(); stopFx(); applyDefaults(); curScene = ""; clearRefs();
   }
   unlock();
 }
@@ -891,7 +1047,7 @@ void sendErr(AsyncWebServerRequest *r, const char *m) { r->send(400, "applicatio
 
 String dataJson() {
   String s = "{\"fw\":\"" FW_VERSION "\",\"config\":";
-  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads;
+  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads; s += ",\"pals\":"; s += rawPals;
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   s += ",\"chip\":\"" CONFIG_IDF_TARGET "\",\"otaMax\":"; s += p ? (uint32_t)p->size : 0;
@@ -987,6 +1143,7 @@ void setupHttp() {
     for (size_t i = oldN; i < cfg.total; i++) val[i] = chDef[i];
     fading = false;
     curScene = "";
+    clearRefs();
     releasePads();
     unlock();
     if (artChanged) { if (cfg.artnet) udp.begin(6454); else udp.stop(); }
@@ -1021,6 +1178,20 @@ void setupHttp() {
     sendOk(r);
   }, nullptr, collectBody);
 
+  server.on("/api/palettes", HTTP_POST, [](AsyncWebServerRequest *r) {
+    String b = bodyOf(r);
+    std::vector<Palette> v;
+    if (!parsePals(b, v)) return sendErr(r, "invalid palettes");
+    if (!writeFile("/pals.json", b)) return sendErr(r, "save failed");
+    lock();
+    releasePads(); pals = v; rawPals = b;
+    for (auto &x : posRef) if (findPal(x) < 0) x = "";
+    for (auto &x : colRef) if (findPal(x) < 0) x = "";
+    stateDirty = true;
+    unlock();
+    sendOk(r);
+  }, nullptr, collectBody);
+
   server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
 
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
@@ -1029,7 +1200,7 @@ void setupHttp() {
 
   server.on("/api/factory", HTTP_POST, [](AsyncWebServerRequest *r) {
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
-    LittleFS.remove("/pads.json");
+    LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json");
     LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
     needRestart = true; restartAt = millis() + 800; sendOk(r);
   });
@@ -1070,6 +1241,8 @@ void setup() {
   rawShows = readFile("/shows.json", "[]");
   if (!parseShows(rawShows, shows)) { rawShows = "[]"; shows.clear(); }
 
+  rawPals = readFile("/pals.json", "[]");
+  if (!parsePals(rawPals, pals)) { rawPals = "[]"; pals.clear(); }
   rawPads = readFile("/pads.json", "[]");
   if (!parsePads(rawPads, pads)) { rawPads = "[]"; pads.clear(); }
 
