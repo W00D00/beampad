@@ -11,6 +11,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - jelenetek mentése, előhívás áttűnéssel (0–5 mp)
 - show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
 - automatikus indulás: bekapcsoláskor elindul egy kiválasztott show
+- lézer gomb a színek között, ha a lámpának van „Lézer” típusú csatornája: egy nyomás be, még egy nyomás ki. A színektől független, de a „Ki” és a „Sötét” a lézert is lekapcsolja. Soha ne nézz a fénysugárba!
 - „Sötét” gomb (blackout), Stop gomb
 - Art-Net bemenet: ha kell, a QLC+ is tudja vezérelni WiFi-n keresztül
 - programfrissítés WiFi-n, a felületről vagy az Arduino IDE-ből (kábel nélkül)

@@ -36,7 +36,7 @@
 #define MAXCH 32        // max channels per fixture
 #define MAXFIX 16       // max fixtures
 #define MAXV 512        // max channels of all fixtures together
-#define FW_VERSION "1.7.0"
+#define FW_VERSION "1.8.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 

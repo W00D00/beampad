@@ -11,6 +11,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
 - Autoplay: a chosen show starts on power-up
+- Laser button among the colors, shown for fixtures with a channel of type “Laser”: tap for on, tap again for off. It is independent of the colors, but “Off” and Blackout also turn the laser off. Never look into the beam.
 - Blackout (turns the light off without moving the head) and Stop buttons
 - Art-Net input: QLC+ can still control the fixtures over WiFi
 - Firmware update over WiFi from the web app or the Arduino IDE (no cable)
