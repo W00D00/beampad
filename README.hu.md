@@ -144,10 +144,25 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 6. Ellenőrzés (opcionális): **Tools → Serial Monitor** (115200 baud), majd nyomd meg a panel **RST** gombját. Ezt kell látnod: `AP: BeamPad -> http://192.168.4.1`
 
 ### 3.7 Frissítés új verzióra
-**WiFi-n, a felületről (az 1.7.0-s verziótól):**
-1. Töltsd le a telefonra vagy a gépre az új verzió `.bin` fájlját: ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell.
-2. Csatlakozz a BeamPadhez, majd *Beállítások → Program frissítése → .bin fájl kiválasztása*.
-3. Amíg a felület nem írja, hogy kész (kb. egy perc), ne húzd ki az ESP32-t. Ha újraindulás közben a telefon lecsatlakozik a BeamPad WiFi-ről, csatlakozz újra.
+**A `.bin` fájl feltöltése WiFi-n, böngészőből (az 1.7.0-s verziótól):**
+
+Csak egy böngésző kell hozzá, számítógépen vagy telefonon. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
+
+1. **Töltsd le a fájlt**, amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. Ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
+2. **Csatlakozz a `BeamPad` WiFi-re** (alapból `beampad123` a jelszava). Ha azt írja, hogy nincs internet, maradj csatlakozva. Ha az ESP32 az otthoni WiFi-n is rajta van, maradhatsz azon is.
+3. **Nyisd meg a felületet** a böngészőben: **http://192.168.4.1** (otthoni WiFi-n: **http://beampad.local**).
+4. Menj a **Beállítások** fülre, és görgess le a **Program frissítése** részhez.
+5. Nyomd meg a **.bin fájl kiválasztása** gombot, és válaszd ki a letöltött fájlt.
+6. A kérdés megmutatja a régi és az új verziót (például `1.7.0 → 1.9.0`). Nyomd meg az **OK**-t.
+7. Várd meg a feltöltést és az újraindulást, ez kb. egy perc. **Közben ne húzd ki az ESP32-t**, és ne zárd be az oldalt. A fény ilyenkor megállhat.
+8. Akkor kész, ha ezt látod: **„Kész, a … verzió fut”**. Ha közben a telefon vagy a gép lecsatlakozott a BeamPad WiFi-ről, csatlakozz újra, és töltsd újra az oldalt. A futó verziót a Beállítások alján, a *Firmware* sorban is megnézheted.
+
+| Üzenet | Mit tegyél |
+|--------|------------|
+| „Ez nem BeamPad frissítés (.bin)” | Nem a jó fájlt választottad, például a zipet. A `.bin` fájl kell. |
+| „Ez a fájl … laphoz való” | A másik `.bin` fájl kell (`esp32s3` helyett `esp32`, vagy fordítva). |
+| „Az ESP32 nem válaszol” | Csatlakozz újra a BeamPad WiFi-re, és töltsd újra az oldalt. |
+| Nincs *Program frissítése* rész | 1.7.0-nál régebbi verzió fut: egyszer USB-n kell frissíteni. |
 
 **WiFi-n, az Arduino IDE-ből (az 1.7.0-s verziótól):**
 1. A számítógép csatlakozzon a BeamPad WiFi-re, vagy az otthoni WiFi-re, ha az ESP32 is rajta van.

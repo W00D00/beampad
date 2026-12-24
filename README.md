@@ -142,10 +142,25 @@ Open the **Library Manager** (third icon, books) and install these three:
 
 ### 3.7 Updating to a new version
 
-**Over WiFi (from version 1.7.0 on)**, from the web app:
-1. Download the `.bin` file of the new version to your phone or computer: `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32.
-2. Connect to BeamPad, then *Settings → Firmware update → Choose .bin file*.
-3. Keep the ESP32 powered until the page says it is done (about a minute). If the phone leaves the BeamPad WiFi during the restart, connect again.
+**Uploading a `.bin` file over WiFi, from the browser (from version 1.7.0 on):**
+
+All you need is a browser on a computer or phone, no cable and no Arduino IDE. If the ESP32 runs a version older than 1.7.0, update it once over USB first (3.4–3.6).
+
+1. **Download the file** while you have internet: `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32. Do not unpack or open it. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
+2. **Join the `BeamPad` WiFi** (default password `beampad123`). If it says there is no internet, stay connected. If the ESP32 is on your home WiFi too, you can stay on that instead.
+3. **Open the web app** in the browser: **http://192.168.4.1** (on the home WiFi: **http://beampad.local**).
+4. Go to the **Settings** tab and scroll down to **Firmware update**.
+5. Tap **Choose .bin file** and pick the downloaded file.
+6. The question shows the old and the new version (e.g. `1.7.0` to `1.9.0`). Tap **OK**.
+7. Wait for the upload and the restart, about a minute. **Do not unplug the ESP32** or close the page. The light may freeze meanwhile.
+8. It is finished when you see **“Done, version … is running”**. If the phone or computer left the BeamPad WiFi, connect again and reload the page. The running version is also shown at the bottom of Settings, in the *Firmware* line.
+
+| Message | What to do |
+|---------|------------|
+| “This is not a BeamPad firmware file (.bin)” | You picked another file, such as the zip. Choose the `.bin` file. |
+| “This file is for …, but your board is …” | Use the other `.bin` file (`esp32` instead of `esp32s3`, or the other way round). |
+| “The ESP32 does not answer” | Join the BeamPad WiFi again and reload the page. |
+| There is no *Firmware update* section | A version older than 1.7.0 is running: update once over USB. |
 
 **Over WiFi from the Arduino IDE (from version 1.7.0 on):**
 1. Connect the computer to the BeamPad WiFi, or to the home WiFi if the ESP32 is on it too.
