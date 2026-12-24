@@ -7,11 +7,13 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 **Tudás:**
 - élő vezérlés: pan/tilt egy érintőpaddal (16 bites finom mozgással), fényerő, színgombok, és minden csatorna külön csúszkán
 - **több lámpa**, mindegyik saját DMX címmel és csatornakiosztással. Egyenként vagy egyszerre („Mind”) vezérelhetők.
+- **lámpatípusok**: új lámpánál listából választhatsz a beépített típusok közül, és a saját csatornakiosztásaidat is elmentheted elnevezett típusként
 - jelenetek mentése, előhívás áttűnéssel (0–5 mp)
 - show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
 - automatikus indulás: bekapcsoláskor elindul egy kiválasztott show
 - „Sötét” gomb (blackout), Stop gomb
 - Art-Net bemenet: ha kell, a QLC+ is tudja vezérelni WiFi-n keresztül
+- programfrissítés WiFi-n, a felületről vagy az Arduino IDE-ből (kábel nélkül)
 - biztonsági mentés letöltése és visszatöltése (.json)
 - kétnyelvű felület (magyar / angol), a telefon nyelvéhez igazodik, a Beállításokban váltható
 
@@ -142,7 +144,30 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 6. Ellenőrzés (opcionális): **Tools → Serial Monitor** (115200 baud), majd nyomd meg a panel **RST** gombját. Ezt kell látnod: `AP: BeamPad -> http://192.168.4.1`
 
 ### 3.7 Frissítés új verzióra
-Ugyanígy töltsd fel az új verziót (3.4–3.6). **A jelenetek, a show-k és a beállítások megmaradnak**, mert ezeket a feltöltés nem törli. Ha mindent törölni szeretnél, előtte állítsd be a *Tools → Erase All Flash Before Sketch Upload: Enabled* opciót, vagy használd a felületen a Beállítások → Gyári visszaállítás gombot.
+**WiFi-n, a felületről (az 1.7.0-s verziótól):**
+1. Töltsd le a telefonra vagy a gépre az új verzió `.bin` fájlját: ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell.
+2. Csatlakozz a BeamPadhez, majd *Beállítások → Program frissítése → .bin fájl kiválasztása*.
+3. Amíg a felület nem írja, hogy kész (kb. egy perc), ne húzd ki az ESP32-t. Ha újraindulás közben a telefon lecsatlakozik a BeamPad WiFi-ről, csatlakozz újra.
+
+**WiFi-n, az Arduino IDE-ből (az 1.7.0-s verziótól):**
+1. A számítógép csatlakozzon a BeamPad WiFi-re, vagy az otthoni WiFi-re, ha az ESP32 is rajta van.
+2. *Tools → Port → Network ports*: válaszd a **beampad** portot. Egy percbe is telhet, mire megjelenik. Nézd meg, hogy a Tools beállításai (3.5) jók-e.
+3. Nyomd meg a **→ (Upload)** gombot. Az IDE jelszót kér: ez a BeamPad WiFi jelszava (alapból `beampad123`).
+   - Ha a Windows rákérdez, engedélyezd a hálózati hozzáférést (Python vagy espota néven is kérdezheti). Az ESP32 csatlakozik vissza a géphez, ezért ha a tűzfal ezt tiltja, a feltöltés nem sikerül.
+   - A Serial Monitor hálózati porton nem működik.
+
+Ha az IDE az „Authenticating… OK” után azt írja, hogy **„No response from device”**, a Windows tűzfala nem engedi vissza az ESP32-t. Futtasd le ezt egyszer a PowerShellben, rendszergazdaként (a `3.3.13` helyére a te esp32 csomagod verziója kell):
+```
+$p="$env:LOCALAPPDATA\Arduino15\packages\esp32\hardware\esp32\3.3.13\tools\espota.exe"
+netsh advfirewall firewall delete rule name=all program="$p"
+New-NetFirewallRule -DisplayName "BeamPad OTA" -Direction Inbound -Program $p -Protocol TCP -RemoteAddress LocalSubnet -Action Allow
+```
+
+Ha a feltöltés megszakad, a régi verzió fut tovább. Ha az új verzió nem indul el rendesen, az ESP32 a következő újrainduláskor visszaáll az előzőre. A programot bárki frissítheti, aki eléri a felületet, ezért változtasd meg az alap WiFi jelszót.
+
+Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd a `build` mappából a sima `beampad.ino.bin` kell (nem a `merged` vagy a `bootloader`).
+
+**USB-n:** ugyanígy töltsd fel az új verziót (3.4–3.6). Az Arduino IDE mappánként jegyzi meg a Tools beállításait, ezért az új fájlokat mindig ugyanabba a `beampad` mappába másold, a régiek helyére. **A jelenetek, a show-k és a beállítások megmaradnak**, mert ezeket a feltöltés nem törli. Ha mindent törölni szeretnél, előtte állítsd be a *Tools → Erase All Flash Before Sketch Upload: Enabled* opciót, vagy használd a felületen a Beállítások → Gyári visszaállítás gombot.
 
 **PlatformIO-val** (haladóknak): a mappában van egy `platformio.ini` is (`pio run -e esp32s3 -t upload`). Ez az út nincs kipróbálva, az Arduino IDE-s út az ellenőrzött.
 
@@ -162,7 +187,9 @@ Ugyanígy töltsd fel az új verziót (3.4–3.6). **A jelenetek, a show-k és a
 6. **Show-k** fül → **Új show** → állítsd be a jeleneteket, az áttűnési és a kitartási időket → Mentés → ▶
 7. Ha bekapcsoláskor magától el kell indulnia: *Beállítások → Induláskor → automatikusan induló show*.
 
-**Több lámpa:** *Beállítások → Lámpák → Új lámpa*. A következő szabad címet magától kiosztja: 1, 14, 27… Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
+**Több lámpa:** *Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
+
+**Lámpatípusok:** a listában vannak beépített típusok (13 csatornás mini mozgófejes lámpa, 7 csatornás RGB és 8 csatornás RGBW LED PAR, sima RGB, RGBW és dimmer). Ezek tipikus csatornasorrendek, ezért vesd össze őket a lámpa leírásával. Más lámpához vedd fel a legközelebbi típust, javítsd ki a *Csatornák* résznél, majd nyomd meg a **Mentés típusként**, utána a **Beállítások mentése** gombot. Ettől kezdve a *Saját típusok* között szerepel (legfeljebb 20 lehet), ott át is nevezheted vagy törölheted. A *Típus cseréje* egy meglévő lámpa kiosztását cseréli le. A saját típusok a biztonsági mentésbe is bekerülnek.
 
 **QLC+ használata:** *Beállítások → Art-Net* bekapcsolása. A QLC+-ban az univerzum kimenetének válaszd az **Art-Net**-et azon a hálózaton, amelyen az ESP32 is van. Amíg érkezik Art-Net jel, az ESP32 azt adja ki, és a felületen sárga sáv jelzi ezt. Ha a jel 3 másodpercig nem jön, visszaáll a saját vezérlésre.
 

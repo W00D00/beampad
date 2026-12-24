@@ -7,11 +7,13 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 **Features**
 - Live control: pan/tilt touch pad (16-bit if the fixture has fine channels), dimmer, color buttons and a slider for every channel
 - **Multiple fixtures**, each with its own DMX address and channel map; control them one by one or together (“All”)
+- **Fixture types**: pick a new fixture from a list of built-in types, or save your own channel maps as named types
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
 - Autoplay: a chosen show starts on power-up
 - Blackout (turns the light off without moving the head) and Stop buttons
 - Art-Net input: QLC+ can still control the fixtures over WiFi
+- Firmware update over WiFi from the web app or the Arduino IDE (no cable)
 - Backup download / restore (.json)
 - Bilingual UI (English / Hungarian), follows the phone's language, switchable in Settings
 
@@ -139,7 +141,31 @@ Open the **Library Manager** (third icon, books) and install these three:
 6. Optional check: **Tools → Serial Monitor** (115200 baud), press **RST** on the board. You should see `AP: BeamPad -> http://192.168.4.1`
 
 ### 3.7 Updating to a new version
-Upload the new version the same way (3.4–3.6). **Scenes, shows and settings are kept** – uploading does not erase them. To wipe everything, enable *Tools → Erase All Flash Before Sketch Upload* first, or use Settings → Factory reset in the app.
+
+**Over WiFi (from version 1.7.0 on)**, from the web app:
+1. Download the `.bin` file of the new version to your phone or computer: `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32.
+2. Connect to BeamPad, then *Settings → Firmware update → Choose .bin file*.
+3. Keep the ESP32 powered until the page says it is done (about a minute). If the phone leaves the BeamPad WiFi during the restart, connect again.
+
+**Over WiFi from the Arduino IDE (from version 1.7.0 on):**
+1. Connect the computer to the BeamPad WiFi, or to the home WiFi if the ESP32 is on it too.
+2. *Tools → Port → Network ports*: choose **beampad**. It can take a minute to show up. Check that the Tools settings (3.5) are still right.
+3. Click **→ (Upload)**. The IDE asks for a password: enter the password of the BeamPad WiFi (default `beampad123`).
+   - If Windows asks, allow network access (it may name Python or espota). The ESP32 connects back to the computer, so a firewall that blocks this makes the upload fail.
+   - The Serial Monitor does not work over the network port.
+
+If the IDE says **“No response from device”** after “Authenticating… OK”, the Windows firewall blocks the ESP32 from connecting back. Run this once in PowerShell as administrator (change `3.3.13` to your esp32 package version):
+```
+$p="$env:LOCALAPPDATA\Arduino15\packages\esp32\hardware\esp32\3.3.13\tools\espota.exe"
+netsh advfirewall firewall delete rule name=all program="$p"
+New-NetFirewallRule -DisplayName "BeamPad OTA" -Direction Inbound -Program $p -Protocol TCP -RemoteAddress LocalSubnet -Action Allow
+```
+
+If the upload breaks off, the old version keeps running. If the new version does not start properly, the ESP32 goes back to the previous one at its next restart. Anyone who can reach the web app can update the firmware, so change the default WiFi password.
+
+To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use the plain `beampad.ino.bin` from the `build` folder (not `merged` or `bootloader`).
+
+**Over USB:** upload the new version the same way (3.4–3.6). The Arduino IDE remembers the Tools settings per folder, so always copy the new files over the old ones in the same `beampad` folder. **Scenes, shows and settings are kept** – uploading does not erase them. To wipe everything, enable *Tools → Erase All Flash Before Sketch Upload* first, or use Settings → Factory reset in the app.
 
 **PlatformIO** (advanced): a `platformio.ini` is included (`pio run -e esp32s3 -t upload`). This path is untested; the Arduino IDE path is the verified one.
 
@@ -159,7 +185,9 @@ Upload the new version the same way (3.4–3.6). **Scenes, shows and settings ar
 6. **Shows** tab → **New show** → pick scenes, fade and hold times → Save → ▶
 7. To start a show automatically on power-up: *Settings → On startup*.
 
-**Multiple fixtures:** *Settings → Fixtures → New fixture*. The next free address is assigned automatically (1, 14, 27…); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+**Multiple fixtures:** *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+
+**Fixture types:** the list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
 
 **Using QLC+:** enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
 

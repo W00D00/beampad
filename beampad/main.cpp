@@ -4,12 +4,16 @@
 // - WiFi: own access point (AP) + optionally joins the home WiFi as well
 // - Web UI (index_html.h), WebSocket for live control
 // - Scenes and shows stored in flash (LittleFS), playback without a phone, autoplay on boot
+// - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <ESPmDNS.h>
+#include <Update.h>
+#include <ArduinoOTA.h>
+#include <esp_ota_ops.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>   // must come before ESPAsyncWebServer, otherwise the library resolver misses it
 #include <AsyncTCP.h>
@@ -32,7 +36,9 @@
 #define MAXCH 32        // max channels per fixture
 #define MAXFIX 16       // max fixtures
 #define MAXV 512        // max channels of all fixtures together
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.7.0"
+// The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
+static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
 // ---------------------------------------------------------------- Data structures
 struct Channel { String name; String type; uint8_t def; bool fade; };
@@ -80,6 +86,7 @@ volatile uint32_t artLast = 0;
 volatile bool stateDirty = true;
 bool needRestart = false;
 uint32_t restartAt = 0;
+volatile bool otaRunning = false;   // DMX output pauses while the flash is being written
 
 AsyncWebServer server(80);
 AsyncWebSocket ws("/ws");
@@ -135,8 +142,11 @@ bool writeFile(const char *path, const String &s) {
 
 // ---------------------------------------------------------------- JSON -> structs
 bool parseConfig(const String &s, Config &c) {
-  JsonDocument d;
-  if (deserializeJson(d, s)) return false;
+  // "types" (the user's own fixture types) is only used by the web UI: skip it here to save RAM
+  JsonDocument d, filter;
+  filter["*"] = true;
+  filter["types"] = false;
+  if (deserializeJson(d, s, DeserializationOption::Filter(filter))) return false;
   if (!d["fixtures"].is<JsonArray>()) return false;
   c.fx.clear();
   c.total = 0;
@@ -321,6 +331,7 @@ void dmxTask(void *) {
   // then form the "mark after break".
   Serial2.begin(250000, SERIAL_8N2, DMX_RX_PIN, DMX_TX_PIN);
   for (;;) {
+    if (otaRunning) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }   // fixtures hold their last values
     buildFrame();
     Serial2.flush();
     Serial2.updateBaudRate(83333);
@@ -433,8 +444,64 @@ String dataJson() {
   String s = "{\"fw\":\"" FW_VERSION "\",\"config\":";
   s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows;
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
+  const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
+  s += ",\"chip\":\"" CONFIG_IDF_TARGET "\",\"otaMax\":"; s += p ? (uint32_t)p->size : 0;
   s += "}";
   return s;
+}
+
+// ---------------------------------------------------------------- Firmware update over WiFi (OTA)
+// Until markFirmwareGood() runs, the bootloader goes back to the previous version on the next reset,
+// so a new version that crashes or hangs early undoes itself.
+extern "C" bool verifyRollbackLater() { return true; }
+void markFirmwareGood() { esp_ota_mark_app_valid_cancel_rollback(); }
+
+AsyncWebServerRequest *otaReq = nullptr;   // the request that is uploading (only one at a time)
+String otaErr;
+
+void otaBody(AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
+  if (index == 0) {
+    // The custom header keeps other web sites from posting firmware through the phone's browser
+    if (otaRunning || needRestart || !r->hasHeader("X-BeamPad")) return;
+    otaReq = r;
+    otaErr = "";
+    otaRunning = true;
+    r->onDisconnect([r]() {
+      if (otaReq != r) return;
+      if (Update.isRunning()) Update.abort();   // connection lost: the running version stays
+      otaReq = nullptr;
+      otaRunning = false;
+    });
+    if (!Update.begin(total, U_FLASH)) otaErr = Update.errorString();
+  }
+  if (otaReq != r || otaErr.length()) return;
+  if (Update.write(data, len) != len) { otaErr = Update.errorString(); Update.abort(); }
+}
+
+void otaDone(AsyncWebServerRequest *r) {
+  if (otaReq != r) return sendErr(r, "update refused");
+  if (!otaErr.length() && !Update.end()) otaErr = Update.errorString();   // also verifies checksum and chip
+  if (!otaErr.length()) { needRestart = true; restartAt = millis() + 1000; return sendOk(r); }
+  if (Update.isRunning()) Update.abort();
+  otaReq = nullptr;
+  otaRunning = false;
+  sendErr(r, otaErr.c_str());
+}
+
+// Upload from the Arduino IDE: BeamPad shows up under Tools > Port as a network port.
+// The IDE asks for a password: it is the password of the BeamPad WiFi (any text if that is empty).
+bool ideOta = false;
+void setupIdeOta() {
+  ArduinoOTA.setMdnsEnabled(false);   // setupWifi() already started mDNS
+  if (cfg.apPass.length()) ArduinoOTA.setPassword(cfg.apPass.c_str());
+  ArduinoOTA.onPrepare([]() { ideOta = true; otaRunning = true; });
+  ArduinoOTA.begin();
+  MDNS.enableArduino(3232, cfg.apPass.length() > 0);
+}
+void ideOtaPoll() {
+  if (otaReq) return;                 // a web upload is in progress
+  ArduinoOTA.handle();                // returns after the upload only if it failed, otherwise the ESP32 restarts
+  if (ideOta) { ideOta = false; otaRunning = false; }
 }
 
 void setupHttp() {
@@ -495,6 +562,8 @@ void setupHttp() {
     sendOk(r);
   }, nullptr, collectBody);
 
+  server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
+
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
     needRestart = true; restartAt = millis() + 800; sendOk(r);
   });
@@ -548,7 +617,9 @@ void setup() {
   setupWifi();
   if (cfg.artnet) udp.begin(6454);
   setupHttp();
+  setupIdeOta();
   Serial.println("BeamPad " FW_VERSION " ready.");
+  Serial.println(FW_MARK);
 }
 
 void loop() {
@@ -560,6 +631,7 @@ void loop() {
     lock(); engineTick(); unlock();
   }
   if (cfg.artnet) artnetPoll();
+  ideOtaPoll();
 
   // broadcast state at most 10x per second
   if (stateDirty && now - lastBcast >= 100) {
@@ -571,6 +643,10 @@ void loop() {
 
   // LED: blinks while a show runs; on while a phone is connected
   if (LED_PIN >= 0) digitalWrite(LED_PIN, playIdx >= 0 ? ((now / 250) & 1) : (ws.count() > 0));
+
+  // Running fine for 10 s with WiFi and web server up: keep this version
+  static bool good = false;
+  if (!good && now > 10000) { good = true; markFirmwareGood(); }
 
   if (needRestart && (int32_t)(now - restartAt) > 0) ESP.restart();
   delay(1);
