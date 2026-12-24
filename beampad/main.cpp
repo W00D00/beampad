@@ -5,6 +5,7 @@
 // - Web UI (index_html.h), WebSocket for live control
 // - Scenes and shows stored in flash (LittleFS), playback without a phone, autoplay on boot
 // - Movement and color effects on top of the live values, scenes and shows, timed by a tap tempo
+// - Pads: big buttons that start a scene, a show or an effect; they latch, or work only while held down
 // - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
@@ -37,7 +38,8 @@
 #define MAXCH 32        // max channels per fixture
 #define MAXFIX 16       // max fixtures
 #define MAXV 512        // max channels of all fixtures together
-#define FW_VERSION "1.9.2"
+#define MAXPADS 48
+#define FW_VERSION "1.10.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -60,6 +62,15 @@ struct Scene   {
 struct Step    { String sceneId; uint32_t fade; uint32_t hold; };
 struct Show    { String id; String name; bool loop; std::vector<Step> steps; };
 
+enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR };
+struct Pad     {
+  String id; PadKind kind;
+  String ref;                  // scene or show id
+  bool hold;                   // true: works only while held down
+  uint32_t fade;               // scene: fade time in ms
+  Fx fx;                       // effect: only the movement or the color half is used; mask 0 = every fixture that can do it
+};
+
 struct Config {
   std::vector<Fixture> fx;
   uint16_t total = 0;          // total channel count (length of the flat val[] array)
@@ -74,7 +85,8 @@ struct Config {
 
 std::vector<Scene> scenes;
 std::vector<Show> shows;
-String rawConfig, rawScenes = "[]", rawShows = "[]";
+std::vector<Pad> pads;
+String rawConfig, rawScenes = "[]", rawShows = "[]", rawPads = "[]";
 
 // ---------------------------------------------------------------- Live state
 SemaphoreHandle_t mtx;
@@ -84,6 +96,7 @@ uint8_t fadeTo[MAXV];
 bool    chFade[MAXV];
 bool    chLight[MAXV];             // light-emitting channel (dimmer, colors, laser) – blackout zeroes only these
 uint8_t chDef[MAXV];
+bool    chHead[MAXV];              // moves the head (pan, tilt, movement speed) – held pads leave these alone
 enum Kind : uint8_t { K_OTHER, K_DIMMER, K_RED, K_GREEN, K_BLUE, K_COLOR, K_LASER };   // K_COLOR: white, amber, UV
 uint8_t chKind[MAXV];
 struct FixInfo { int16_t pan, panFine, tilt, tiltFine; bool hasDimmer, hasRgb, hasLight; } fixInfo[MAXFIX];   // -1 = no such channel
@@ -91,7 +104,8 @@ uint32_t fadeStart = 0, fadeLen = 0;
 bool fading = false;
 bool blackout = false;
 
-Fx fx;
+Fx fxBase;                     // the effects that were set
+Fx fx;                         // the effects that run now: fxBase, changed by a held pad
 uint8_t masterDim = 100;       // percent
 uint16_t masterSpeed = 100;    // percent, scales the engine clock: effects, fades and shows
 float bpm = 120;
@@ -110,6 +124,13 @@ int playIdx = -1;              // running show (-1 = none)
 int stepIdx = 0;
 bool inHold = false;
 uint32_t phaseStart = 0;
+
+String curScene;               // the scene that is on now ("" = none, or the light was changed since)
+struct Held { uint32_t client; String pad; uint32_t seen; };
+std::vector<Held> held;        // pads held down now; the last one is active
+int flashPad = -1;             // index of the active held pad (-1 = none)
+uint8_t flashVal[MAXV];        // its channel values, if it is a scene
+#define HOLD_TIMEOUT 1500      // ms: the phone repeats "down" while a pad is held; if it goes silent, the pad is released
 
 uint8_t dmxOut[513];           // [0] = start code, [1..512] = channels
 uint8_t artBuf[512];
@@ -270,6 +291,26 @@ bool parseShows(const String &s, std::vector<Show> &out) {
   return true;
 }
 
+bool parsePads(const String &s, std::vector<Pad> &out) {
+  JsonDocument d;
+  if (deserializeJson(d, s) || !d.is<JsonArray>()) return false;
+  out.clear();
+  for (JsonObject o : d.as<JsonArray>()) {
+    if (out.size() >= MAXPADS) break;
+    Pad p;
+    p.id = (const char *)(o["id"] | "");
+    String k = (const char *)(o["k"] | "");
+    p.kind = k == "show" ? PAD_SHOW : k == "move" ? PAD_MOVE : k == "color" ? PAD_COLOR : PAD_SCENE;
+    p.ref = (const char *)(o["ref"] | "");
+    p.hold = (o["hold"] | false) && p.kind != PAD_SHOW;
+    p.fade = constrain((long)(o["fade"] | 0L), 0L, 60000L);
+    readFx(o["fx"], p.fx);
+    if (p.id.length()) out.push_back(p);
+  }
+  return true;
+}
+
+int findPad(const String &id)   { for (size_t i = 0; i < pads.size(); i++)   if (pads[i].id == id)   return i; return -1; }
 int findScene(const String &id) { for (size_t i = 0; i < scenes.size(); i++) if (scenes[i].id == id) return i; return -1; }
 int findShow(const String &id)  { for (size_t i = 0; i < shows.size(); i++)  if (shows[i].id == id)  return i; return -1; }
 
@@ -297,6 +338,7 @@ void rebuildChannelTables() {
       Kind kd = kindOf(t);
       chKind[f.off + i] = kd;
       chLight[f.off + i] = kd != K_OTHER;
+      chHead[f.off + i] = t.startsWith("pan") || t.startsWith("tilt") || t == "speed";
       r |= kd == K_RED; g |= kd == K_GREEN; b |= kd == K_BLUE;
       n.hasDimmer |= kd == K_DIMMER;
       n.hasLight |= kd != K_OTHER && kd != K_LASER;
@@ -321,7 +363,35 @@ void startFade(const uint8_t *target, uint32_t ms) {
 
 void stopShow() { playIdx = -1; }
 
-void setFx(const Fx &n) {
+// Fixtures a pad's effect runs on
+uint16_t padMask(const Pad &p) {
+  uint16_t want = p.kind == PAD_MOVE ? p.fx.m.mask : p.fx.c.mask, can = 0, light = 0;
+  for (size_t k = 0; k < cfg.fx.size(); k++) {
+    const FixInfo &i = fixInfo[k];
+    if (want && !(want >> k & 1)) continue;
+    if (p.kind == PAD_MOVE) { if (i.pan >= 0 && i.tilt >= 0) can |= 1 << k; continue; }
+    if (i.hasLight) light |= 1 << k;
+    if (i.hasRgb) can |= 1 << k;
+  }
+  if (p.kind == PAD_MOVE || p.fx.c.type == CO_RAINBOW) return can;
+  return p.fx.c.type == CO_CHASE && !(light & (light - 1)) ? can : light;   // on a single fixture the chase steps through colors
+}
+
+// Puts the pad's effect into f, leaving the other half (color or movement) as it is
+void addPadFx(const Pad &p, Fx &f) {
+  if (p.kind == PAD_MOVE) { f.m = p.fx.m; f.m.mask = padMask(p); }
+  if (p.kind == PAD_COLOR) { f.c = p.fx.c; f.c.mask = padMask(p); }
+}
+
+// Works out the running effects from fxBase and the held pad
+void refreshFx() {
+  Fx n = fxBase;
+  if (flashPad >= 0) {
+    const Pad &p = pads[flashPad];
+    int si = p.kind == PAD_SCENE ? findScene(p.ref) : -1;
+    if (si >= 0) n.c = scenes[si].hasFx ? scenes[si].fx.c : ColorFx();   // a color effect would hide the held scene
+    addPadFx(p, n);
+  }
   if (n.m.type != fx.m.type || n.m.mask != fx.m.mask || n.m.spread != fx.m.spread) {
     memcpy(mvFrom, mvNow, sizeof(mvFrom));   // glide from wherever the head is now
     for (auto &c : mvChanged) c = millis();
@@ -330,12 +400,13 @@ void setFx(const Fx &n) {
   stateDirty = true;
 }
 
-void stopFx() { Fx n = fx; n.m.type = MV_OFF; n.c.type = CO_OFF; setFx(n); }
+void setFx(const Fx &n) { fxBase = n; refreshFx(); }
 
-// Scene -> flat target values. Maps the scene's per-fixture arrays onto the current fixtures;
+void stopFx() { Fx n = fxBase; n.m.type = MV_OFF; n.c.type = CO_OFF; setFx(n); }
+
+// Scene -> flat values. Maps the scene's per-fixture arrays onto the current fixtures;
 // anything missing (e.g. a fixture added later) gets its default value.
-void startScene(int si, uint32_t ms) {
-  static uint8_t t[MAXV];
+void sceneValues(int si, uint8_t *t) {
   for (size_t i = 0; i < cfg.total; i++) t[i] = chDef[i];
   const std::vector<int16_t> &v = scenes[si].v;
   size_t fi = 0, ci = 0;
@@ -344,6 +415,11 @@ void startScene(int si, uint32_t ms) {
     if (fi < cfg.fx.size() && ci < cfg.fx[fi].ch.size() && x >= 0) t[cfg.fx[fi].off + ci] = x;
     ci++;
   }
+}
+
+void startScene(int si, uint32_t ms) {
+  static uint8_t t[MAXV];
+  sceneValues(si, t);
   startFade(t, ms);
   if (scenes[si].hasFx) setFx(scenes[si].fx);
 }
@@ -363,6 +439,7 @@ void playShow(int idx) {
   if (idx < 0 || idx >= (int)shows.size() || shows[idx].steps.empty()) return;
   playIdx = idx;
   stepIdx = 0;
+  curScene = "";
   beginStep();
 }
 
@@ -405,6 +482,107 @@ void engineTick() {
       beginStep();
     }
   }
+}
+
+// ---------------------------------------------------------------- Pads (call with mtx held)
+// Color effects need some light: raises a zero dimmer, and starts from white if no color is set
+void lightUp(uint8_t *v, uint16_t mask) {
+  for (size_t f = 0; f < cfg.fx.size(); f++) {
+    if (!(mask >> f & 1)) continue;
+    size_t a = cfg.fx[f].off, e = a + cfg.fx[f].ch.size();
+    bool colors = false, lit = false, white = false;
+    for (size_t c = a; c < e; c++) {
+      if (chKind[c] == K_DIMMER && !v[c]) v[c] = 255;
+      if (chKind[c] >= K_RED && chKind[c] <= K_COLOR) { colors = true; lit |= v[c] > 0; }
+      white |= cfg.fx[f].ch[c - a].type == "white";
+    }
+    if (!colors || lit) continue;
+    for (size_t c = a; c < e; c++)
+      if (white ? cfg.fx[f].ch[c - a].type == "white" : chKind[c] >= K_RED && chKind[c] <= K_BLUE) v[c] = 255;
+  }
+}
+
+// Fades out the light (the laser too); the head stays where it is
+void lightsOff(uint32_t ms) {
+  static uint8_t t[MAXV];
+  for (size_t i = 0; i < cfg.total; i++) t[i] = chLight[i] ? 0 : val[i];
+  stopShow(); stopFx();
+  curScene = "";
+  startFade(t, ms);
+}
+
+bool padLit(size_t i) {
+  const Pad &p = pads[i];
+  if ((int)i == flashPad) return true;
+  if (p.hold) return false;
+  if (p.kind == PAD_SCENE) return playIdx < 0 && curScene.length() && curScene == p.ref;
+  if (p.kind == PAD_SHOW) return playIdx >= 0 && shows[playIdx].id == p.ref;
+  uint16_t mask = padMask(p);
+  if (!mask) return false;
+  const MoveFx &m = fxBase.m, &pm = p.fx.m;
+  const ColorFx &c = fxBase.c, &pc = p.fx.c;
+  if (p.kind == PAD_MOVE) return m.type != MV_OFF && m.type == pm.type && m.size == pm.size && m.beats == pm.beats && m.spread == pm.spread && m.mask == mask;
+  return c.type != CO_OFF && c.type == pc.type && c.beats == pc.beats && c.mask == mask;
+}
+
+// Latching pad: the first tap starts it, the next one stops it
+void tapPad(int i) {
+  const Pad &p = pads[i];
+  bool lit = padLit(i);
+  if (p.kind == PAD_SCENE || p.kind == PAD_SHOW) {
+    if (lit) return lightsOff(p.fade);
+    if (p.kind == PAD_SHOW) return playShow(findShow(p.ref));
+    int si = findScene(p.ref);
+    if (si >= 0) { stopShow(); startScene(si, p.fade); curScene = p.ref; }
+    return;
+  }
+  uint16_t mask = padMask(p);
+  if (!mask) return;
+  Fx n = fxBase;
+  addPadFx(p, n);
+  if (lit) { if (p.kind == PAD_MOVE) n.m.type = MV_OFF; else n.c.type = CO_OFF; }
+  else if (p.kind == PAD_COLOR && playIdx < 0) { lightUp(val, mask); lightUp(fadeTo, mask); }
+  setFx(n);
+}
+
+// Switches to the last pad still held, or back to normal
+void updateFlash() {
+  int i = -1;
+  while (!held.empty() && (i = findPad(held.back().pad)) < 0) held.pop_back();
+  if (i >= 0 && pads[i].kind == PAD_SCENE) {
+    int si = findScene(pads[i].ref);
+    if (si >= 0) sceneValues(si, flashVal); else i = -1;
+  }
+  flashPad = i;
+  refreshFx();
+}
+
+void releasePads() { held.clear(); updateFlash(); }
+
+void holdPad(uint32_t client, const String &id, bool down) {
+  for (size_t k = 0; k < held.size(); k++) {
+    if (held[k].client != client || held[k].pad != id) continue;
+    if (down) { held[k].seen = millis(); return; }
+    held.erase(held.begin() + k);
+    return updateFlash();
+  }
+  if (!down || held.size() >= 16) return;
+  held.push_back({ client, id, millis() });
+  updateFlash();
+}
+
+void expireHeld() {
+  bool gone = false;
+  for (size_t k = held.size(); k-- > 0;)
+    if (millis() - held[k].seen > HOLD_TIMEOUT) { held.erase(held.begin() + k); gone = true; }
+  if (gone) updateFlash();
+}
+
+// Changes the output frame while a pad is held, so the show or scene underneath carries on
+void applyFlash(uint8_t *o) {
+  if (flashPad < 0) return;
+  if (pads[flashPad].kind == PAD_SCENE) { for (size_t i = 0; i < cfg.total; i++) if (!chHead[i]) o[i] = flashVal[i]; }
+  else if (pads[flashPad].kind == PAD_COLOR) lightUp(o, fx.c.mask);
 }
 
 void applyDefaults() { startFade(chDef, 0); }
@@ -556,6 +734,7 @@ void buildFrame() {
     memset(frame + 1, 0, 512);
     lock();
     memcpy(out, val, sizeof(out));
+    applyFlash(out);
     applyMove(out);
     applyColorAndMaster(out);
     // Blackout: only light-emitting channels go to 0, the head does not move
@@ -619,7 +798,9 @@ String stateJson() {
   if (playIdx >= 0) { d["play"] = shows[playIdx].id; d["step"] = stepIdx; }
   else d["play"] = nullptr;
   d["bo"] = blackout;
-  writeFx(d["fx"].to<JsonObject>(), fx);
+  writeFx(d["fx"].to<JsonObject>(), fxBase);
+  JsonArray lit = d["lit"].to<JsonArray>();
+  for (size_t i = 0; i < pads.size(); i++) if (padLit(i)) lit.add(pads[i].id);
   d["md"] = masterDim;
   d["ms"] = masterSpeed;
   d["bpm"] = lroundf(bpm * 10) / 10.0;
@@ -638,6 +819,7 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   if (c == "set") {                         // {"c":"set","v":{"5":255,"7":10}}
     stopShow();
     fading = false;
+    curScene = "";
     for (JsonPair kv : d["v"].as<JsonObject>()) {
       int i = atoi(kv.key().c_str());
       if (i >= 0 && i < (int)cfg.total) val[i] = constrain(kv.value().as<int>(), 0, 255);
@@ -650,15 +832,21 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     int i = 0;
     for (JsonVariant x : d["v"].as<JsonArray>()) { if (i >= (int)cfg.total) break; t[i++] = constrain(x.as<int>(), 0, 255); }
     startFade(t, d["fade"] | 0);
+    curScene = "";
   } else if (c == "scene") {                // {"c":"scene","id":"...","fade":1000}
     int si = findScene(d["id"] | "");
-    if (si >= 0) { stopShow(); startScene(si, d["fade"] | 0); }
+    if (si >= 0) { stopShow(); startScene(si, d["fade"] | 0); curScene = scenes[si].id; }
   } else if (c == "play") {
     playShow(findShow(d["id"] | ""));
+  } else if (c == "pad") {                  // {"c":"pad","id":"..."} = tap; held pads: "down":true (repeated while held), then false
+    String id = d["id"] | "";
+    int i = findPad(id);
+    if (i >= 0 && pads[i].hold) holdPad(client->id(), id, d["down"] | false);
+    else if (i >= 0) tapPad(i);
   } else if (c == "stop") {                 // stops the show and the effects, the light stays as it is
     stopShow(); stopFx();
   } else if (c == "fx") {                   // {"c":"fx","fx":{"m":{"t":1,"f":1}}} – see readFx()
-    Fx n = fx;
+    Fx n = fxBase;
     readFx(d["fx"], n);
     setFx(n);
   } else if (c == "master") {               // {"c":"master","dim":80,"speed":150}
@@ -673,7 +861,7 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   } else if (c == "blackout") {
     blackout = d["on"] | false; stateDirty = true;
   } else if (c == "defaults") {
-    stopShow(); stopFx(); applyDefaults();
+    stopShow(); stopFx(); applyDefaults(); curScene = "";
   }
   unlock();
 }
@@ -703,7 +891,7 @@ void sendErr(AsyncWebServerRequest *r, const char *m) { r->send(400, "applicatio
 
 String dataJson() {
   String s = "{\"fw\":\"" FW_VERSION "\",\"config\":";
-  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows;
+  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads;
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   s += ",\"chip\":\"" CONFIG_IDF_TARGET "\",\"otaMax\":"; s += p ? (uint32_t)p->size : 0;
@@ -798,7 +986,8 @@ void setupHttp() {
     rebuildChannelTables();
     for (size_t i = oldN; i < cfg.total; i++) val[i] = chDef[i];
     fading = false;
-    stateDirty = true;
+    curScene = "";
+    releasePads();
     unlock();
     if (artChanged) { if (cfg.artnet) udp.begin(6454); else udp.stop(); }
     if (wifiChanged) { needRestart = true; restartAt = millis() + 1500; }
@@ -810,7 +999,7 @@ void setupHttp() {
     std::vector<Scene> v;
     if (!parseScenes(b, v)) return sendErr(r, "invalid scenes");
     if (!writeFile("/scenes.json", b)) return sendErr(r, "save failed");
-    lock(); stopShow(); scenes = v; rawScenes = b; stateDirty = true; unlock();
+    lock(); stopShow(); releasePads(); scenes = v; rawScenes = b; stateDirty = true; unlock();
     sendOk(r);
   }, nullptr, collectBody);
 
@@ -823,6 +1012,15 @@ void setupHttp() {
     sendOk(r);
   }, nullptr, collectBody);
 
+  server.on("/api/pads", HTTP_POST, [](AsyncWebServerRequest *r) {
+    String b = bodyOf(r);
+    std::vector<Pad> v;
+    if (!parsePads(b, v)) return sendErr(r, "invalid pads");
+    if (!writeFile("/pads.json", b)) return sendErr(r, "save failed");
+    lock(); releasePads(); pads = v; rawPads = b; stateDirty = true; unlock();
+    sendOk(r);
+  }, nullptr, collectBody);
+
   server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
 
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
@@ -831,6 +1029,7 @@ void setupHttp() {
 
   server.on("/api/factory", HTTP_POST, [](AsyncWebServerRequest *r) {
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
+    LittleFS.remove("/pads.json");
     LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
     needRestart = true; restartAt = millis() + 800; sendOk(r);
   });
@@ -871,6 +1070,9 @@ void setup() {
   rawShows = readFile("/shows.json", "[]");
   if (!parseShows(rawShows, shows)) { rawShows = "[]"; shows.clear(); }
 
+  rawPads = readFile("/pads.json", "[]");
+  if (!parsePads(rawPads, pads)) { rawPads = "[]"; pads.clear(); }
+
   float savedBpm = readFile("/tempo.txt", "120").toFloat();
   if (savedBpm >= 40 && savedBpm <= 240) bpm = savedBpm;
 
@@ -893,7 +1095,7 @@ void loop() {
 
   if (now - lastTick >= 10) {
     lastTick = now;
-    lock(); engineTick(); unlock();
+    lock(); engineTick(); expireHeld(); unlock();
   }
   if (cfg.artnet) artnetPoll();
   if (bpmSaveAt && (int32_t)(now - bpmSaveAt) > 0) { bpmSaveAt = 0; writeFile("/tempo.txt", String(bpm, 1)); }
