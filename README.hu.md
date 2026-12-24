@@ -10,6 +10,9 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - **lámpatípusok**: új lámpánál listából választhatsz a beépített típusok közül, és a saját csatornakiosztásaidat is elmentheted elnevezett típusként
 - jelenetek mentése, előhívás áttűnéssel (0–5 mp)
 - show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
+- mozgáseffektek (kör, nyolcas, hullám, pásztázás) és színeffektek (szivárvány, futófény, pulzálás) állítható mérettel és sebességgel, jelenetbe is menthetők
+- fő fényerő és fő sebesség, amelyek mindenre egyszerre hatnak
+- tap tempo: koppints a zenére, és az effektek követik az ütemet
 - automatikus indulás: bekapcsoláskor elindul egy kiválasztott show
 - lézer gomb a színek között, ha a lámpának van „Lézer” típusú csatornája: egy nyomás be, még egy nyomás ki. A színektől független, de a „Ki” és a „Sötét” a lézert is lekapcsolja. Soha ne nézz a fénysugárba!
 - „Sötét” gomb (blackout), Stop gomb
@@ -206,6 +209,14 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 **Több lámpa:** *Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
 
 **Lámpatípusok:** a listában vannak beépített típusok (13 csatornás mini mozgófejes lámpa, 7 csatornás RGB és 8 csatornás RGBW LED PAR, sima RGB, RGBW és dimmer). Ezek tipikus csatornasorrendek, ezért vesd össze őket a lámpa leírásával. Más lámpához vedd fel a legközelebbi típust, javítsd ki a *Csatornák* résznél, majd nyomd meg a **Mentés típusként**, utána a **Beállítások mentése** gombot. Ettől kezdve a *Saját típusok* között szerepel (legfeljebb 20 lehet), ott át is nevezheted vagy törölheted. A *Típus cseréje* egy meglévő lámpa kiosztását cseréli le. A saját típusok a biztonsági mentésbe is bekerülnek.
+
+**Effektek:** az *Effektek* fülön van minden, ami magától mozog vagy változik.
+- A *Mozgás* az Élő fül padján beállított pont körül mozgatja a fejet, így a pad húzásával az egész alakzat arrébb megy. A sebességet az adja meg, hány ütés egy kör. A kör és a nyolcas akkor a legsimább, ha a pad középen áll, és a lámpa egyenesen felfelé (vagy lefelé) néz. Ilyenkor a kör egyszer körbemegy, majd ugyanúgy visszafelé, mert a pan nem tud a végtelenségig forogni. A pontos alakzatokhoz add meg a lámpa pan és tilt tartományát a *Beállítások → Lámpák* résznél (az alap lámpánál 450° és 180°).
+- *Színeffektek*: a *Szivárvány* végigmegy a színeken. A *Futófény* több lámpánál lámpáról lámpára fut, egyetlen RGB lámpánál hat színen lépked végig. A *Pulzálás* elhalványul és felerősödik, az ütésre a legfényesebb. A lézerhez egyik sem nyúl. Egy színgomb megnyomása leállítja a szivárványt.
+- *Tempó*: koppints a gombra legalább 4-szer a zenére (40–240 BPM). Az utolsó tempót kikapcsolás után is megjegyzi.
+- A *Fő fényerő* az összes lámpa fényét szabályozza (a lézert is), a *Fő sebesség* az effektekét, az áttűnésekét és a show-két (10–200%). Kikapcsolás után mindkettő visszaáll 100%-ra.
+- Az effekt azokon a lámpákon fut, amelyek az effektgomb megnyomásakor ki voltak jelölve. A *Mentés jelenetként* a futó effekteket is elmenti, az effekt nélkül mentett jelenet pedig leállítja őket. Az 1.9 előtt mentett jelenetek nem változtatnak a futó effekteken.
+- A *Stop* gomb a show-t és az effekteket is leállítja. A gyors pulzálás fényérzékeny epilepsziásoknál rohamot válthat ki.
 
 **QLC+ használata:** *Beállítások → Art-Net* bekapcsolása. A QLC+-ban az univerzum kimenetének válaszd az **Art-Net**-et azon a hálózaton, amelyen az ESP32 is van. Amíg érkezik Art-Net jel, az ESP32 azt adja ki, és a felületen sárga sáv jelzi ezt. Ha a jel 3 másodpercig nem jön, visszaáll a saját vezérlésre.
 

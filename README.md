@@ -10,6 +10,9 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - **Fixture types**: pick a new fixture from a list of built-in types, or save your own channel maps as named types
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
+- Movement effects (circle, figure 8, wave, sweep) and color effects (rainbow, chase, pulse) with adjustable size and speed; they can be saved in scenes
+- Master dimmer and master speed for everything at once
+- Tap tempo: tap to the music and the effects follow the beat
 - Autoplay: a chosen show starts on power-up
 - Laser button among the colors, shown for fixtures with a channel of type “Laser”: tap for on, tap again for off. It is independent of the colors, but “Off” and Blackout also turn the laser off. Never look into the beam.
 - Blackout (turns the light off without moving the head) and Stop buttons
@@ -204,6 +207,14 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 **Multiple fixtures:** *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
 
 **Fixture types:** the list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
+
+**Effects:** the *Effects* tab has everything that runs by itself.
+- *Movement* moves the head around the spot set on the Live tab's pad, so dragging the pad moves the whole shape. Speed is set in beats per round. The circle and the figure 8 are smoothest when the pad is centered and the lamp points straight up (or down). The circle then goes around once and comes back the same way, because the pan range is limited. For correct shapes, enter the fixture's pan and tilt range in *Settings → Fixtures* (450° and 180° for the default fixture).
+- *Color effects*: *Rainbow* cycles through the hues. *Chase* runs the light along several fixtures; on a single RGB fixture it steps through six colors. *Pulse* fades in and out and is brightest on the beat. They leave the laser alone. Picking a color button ends the rainbow.
+- *Tempo*: tap the button at least 4 times to the music (40–240 BPM). The last tempo is remembered after power-off.
+- *Master dimmer* scales the light of all fixtures (the laser too), *Master speed* scales effects, fades and shows (10–200%). Both return to 100% after power-off.
+- Effects run on the fixtures selected when you tapped the effect button. *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
+- The *Stop* button stops the show and the effects. Fast pulsing can trigger seizures in people with photosensitive epilepsy.
 
 **Using QLC+:** enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
 

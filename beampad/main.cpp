@@ -4,6 +4,7 @@
 // - WiFi: own access point (AP) + optionally joins the home WiFi as well
 // - Web UI (index_html.h), WebSocket for live control
 // - Scenes and shows stored in flash (LittleFS), playback without a phone, autoplay on boot
+// - Movement and color effects on top of the live values, scenes and shows, timed by a tap tempo
 // - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
@@ -36,14 +37,26 @@
 #define MAXCH 32        // max channels per fixture
 #define MAXFIX 16       // max fixtures
 #define MAXV 512        // max channels of all fixtures together
-#define FW_VERSION "1.8.0"
+#define FW_VERSION "1.9.2"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
 // ---------------------------------------------------------------- Data structures
 struct Channel { String name; String type; uint8_t def; bool fade; };
-struct Fixture { String name; uint16_t start; std::vector<Channel> ch; uint16_t off; };
-struct Scene   { String id; String name; std::vector<int16_t> v; };   // -1 = not stored (use default), -2 = end of fixture
+struct Fixture { String name; uint16_t start; std::vector<Channel> ch; uint16_t off; uint16_t panDeg, tiltDeg; };   // panDeg/tiltDeg: full range of movement
+
+// Effects. "beats" = length of one cycle in beats, "mask" = bit k set: runs on fixture k
+enum MoveType  : uint8_t { MV_OFF, MV_CIRCLE, MV_EIGHT, MV_WAVE, MV_SWEEP, MV_COUNT };
+enum ColorType : uint8_t { CO_OFF, CO_RAINBOW, CO_CHASE, CO_PULSE, CO_COUNT };
+struct MoveFx  { uint8_t type = MV_OFF; uint8_t size = 30; uint8_t beats = 8; uint16_t mask = 0; bool spread = false; };
+struct ColorFx { uint8_t type = CO_OFF; uint8_t beats = 4; uint16_t mask = 0; };
+struct Fx      { MoveFx m; ColorFx c; };
+
+struct Scene   {
+  String id; String name;
+  std::vector<int16_t> v;      // -1 = not stored (use default), -2 = end of fixture
+  bool hasFx = false; Fx fx;   // scenes saved before 1.9 have no effects stored: they leave the running ones alone
+};
 struct Step    { String sceneId; uint32_t fade; uint32_t hold; };
 struct Show    { String id; String name; bool loop; std::vector<Step> steps; };
 
@@ -71,9 +84,27 @@ uint8_t fadeTo[MAXV];
 bool    chFade[MAXV];
 bool    chLight[MAXV];             // light-emitting channel (dimmer, colors, laser) – blackout zeroes only these
 uint8_t chDef[MAXV];
+enum Kind : uint8_t { K_OTHER, K_DIMMER, K_RED, K_GREEN, K_BLUE, K_COLOR, K_LASER };   // K_COLOR: white, amber, UV
+uint8_t chKind[MAXV];
+struct FixInfo { int16_t pan, panFine, tilt, tiltFine; bool hasDimmer, hasRgb, hasLight; } fixInfo[MAXFIX];   // -1 = no such channel
 uint32_t fadeStart = 0, fadeLen = 0;
 bool fading = false;
 bool blackout = false;
+
+Fx fx;
+uint8_t masterDim = 100;       // percent
+uint16_t masterSpeed = 100;    // percent, scales the engine clock: effects, fades and shows
+float bpm = 120;
+uint32_t bpmSaveAt = 0;        // when to write the changed tempo to flash (0 = nothing to save)
+uint32_t engMs = 0;            // engine clock: like millis(), but runs at masterSpeed
+double beatPos = 0;            // beats since boot; whole numbers are "on the beat"
+double movePhase = 0;          // 0..2 (two rounds, as the circle turns back after each); kept separately so that changing the speed does not make the head jump
+struct Off { float x, y; };
+Off mvNow[MAXFIX], mvFrom[MAXFIX];   // pan/tilt offset now / when the movement effect was last changed
+uint32_t mvChanged[MAXFIX];
+bool mvPolar[MAXFIX];          // circle/eight is drawn around the pan axis
+bool mvNeg[MAXFIX];            // the center is on the negative side of the tilt range
+#define MV_BLEND 800           // ms to glide into, out of or between movement effects
 
 int playIdx = -1;              // running show (-1 = none)
 int stepIdx = 0;
@@ -155,6 +186,8 @@ bool parseConfig(const String &s, Config &c) {
     Fixture fx;
     fx.name = (const char *)(f["name"] | "");
     fx.start = constrain((int)(f["start"] | 1), 1, 512);
+    fx.panDeg = constrain((int)(f["panDeg"] | 450), 90, 720);     // defaults: the 13-channel mini moving head
+    fx.tiltDeg = constrain((int)(f["tiltDeg"] | 180), 90, 360);
     for (JsonObject o : f["channels"].as<JsonArray>()) {
       if (fx.ch.size() >= MAXCH || c.total + fx.ch.size() >= MAXV) break;
       fx.ch.push_back({ String((const char *)(o["name"] | "")), String((const char *)(o["type"] | "generic")),
@@ -180,6 +213,25 @@ bool parseConfig(const String &s, Config &c) {
   return true;
 }
 
+// Reads {"m":{"t":type,"s":size,"b":beats,"f":mask,"o":spread},"c":{"t":..,"b":..,"f":..}}; missing keys keep their value
+void readFx(JsonVariantConst j, Fx &f) {
+  JsonVariantConst m = j["m"], c = j["c"];
+  f.m.type   = constrain((int)(m["t"] | (int)f.m.type), 0, MV_COUNT - 1);
+  f.m.size   = constrain((int)(m["s"] | (int)f.m.size), 0, 100);
+  f.m.beats  = constrain((int)(m["b"] | (int)f.m.beats), 1, 64);
+  f.m.mask   = (uint16_t)(m["f"] | (int)f.m.mask);
+  f.m.spread = m["o"] | f.m.spread;
+  f.c.type   = constrain((int)(c["t"] | (int)f.c.type), 0, CO_COUNT - 1);
+  f.c.beats  = constrain((int)(c["b"] | (int)f.c.beats), 1, 64);
+  f.c.mask   = (uint16_t)(c["f"] | (int)f.c.mask);
+}
+
+void writeFx(JsonObject o, const Fx &f) {
+  JsonObject m = o["m"].to<JsonObject>(), c = o["c"].to<JsonObject>();
+  m["t"] = f.m.type; m["s"] = f.m.size; m["b"] = f.m.beats; m["f"] = f.m.mask; m["o"] = f.m.spread;
+  c["t"] = f.c.type; c["b"] = f.c.beats; c["f"] = f.c.mask;
+}
+
 bool parseScenes(const String &s, std::vector<Scene> &out) {
   JsonDocument d;
   if (deserializeJson(d, s) || !d.is<JsonArray>()) return false;
@@ -193,6 +245,7 @@ bool parseScenes(const String &s, std::vector<Scene> &out) {
       for (JsonVariant x : fv.as<JsonArray>()) if (sc.v.size() < MAXV * 2) sc.v.push_back(x.isNull() ? -1 : constrain(x.as<int>(), 0, 255));
       sc.v.push_back(-2);   // end-of-fixture marker
     }
+    if (o["fx"].is<JsonObject>()) { sc.hasFx = true; readFx(o["fx"], sc.fx); }
     if (sc.id.length()) out.push_back(sc);
   }
   return true;
@@ -221,15 +274,37 @@ int findScene(const String &id) { for (size_t i = 0; i < scenes.size(); i++) if 
 int findShow(const String &id)  { for (size_t i = 0; i < shows.size(); i++)  if (shows[i].id == id)  return i; return -1; }
 
 // ---------------------------------------------------------------- Fades / playback (call with mtx held)
+Kind kindOf(const String &t) {
+  if (t == "dimmer") return K_DIMMER;
+  if (t == "red") return K_RED;
+  if (t == "green") return K_GREEN;
+  if (t == "blue") return K_BLUE;
+  if (t == "white" || t == "amber" || t == "uv") return K_COLOR;
+  if (t == "laser") return K_LASER;
+  return K_OTHER;
+}
+
 void rebuildChannelTables() {
-  for (auto &f : cfg.fx)
+  for (size_t k = 0; k < cfg.fx.size(); k++) {
+    Fixture &f = cfg.fx[k];
+    FixInfo &n = fixInfo[k];
+    n = { -1, -1, -1, -1, false, false, false };
+    bool r = false, g = false, b = false;
     for (size_t i = 0; i < f.ch.size(); i++) {
       const String &t = f.ch[i].type;
       chFade[f.off + i] = f.ch[i].fade;
       chDef[f.off + i] = f.ch[i].def;
-      chLight[f.off + i] = t == "dimmer" || t == "red" || t == "green" || t == "blue" || t == "white" ||
-                           t == "amber" || t == "uv" || t == "laser";
+      Kind kd = kindOf(t);
+      chKind[f.off + i] = kd;
+      chLight[f.off + i] = kd != K_OTHER;
+      r |= kd == K_RED; g |= kd == K_GREEN; b |= kd == K_BLUE;
+      n.hasDimmer |= kd == K_DIMMER;
+      n.hasLight |= kd != K_OTHER && kd != K_LASER;
+      int16_t *slot = t == "pan" ? &n.pan : t == "panfine" ? &n.panFine : t == "tilt" ? &n.tilt : t == "tiltfine" ? &n.tiltFine : nullptr;
+      if (slot && *slot < 0) *slot = f.off + i;
     }
+    n.hasRgb = r && g && b;
+  }
 }
 
 void startFade(const uint8_t *target, uint32_t ms) {
@@ -238,13 +313,24 @@ void startFade(const uint8_t *target, uint32_t ms) {
     fadeTo[i] = target[i];
     if (!chFade[i] || ms == 0) val[i] = target[i];   // non-fading channels jump immediately
   }
-  fadeStart = millis();
+  fadeStart = engMs;
   fadeLen = ms;
   fading = ms > 0;
   stateDirty = true;
 }
 
 void stopShow() { playIdx = -1; }
+
+void setFx(const Fx &n) {
+  if (n.m.type != fx.m.type || n.m.mask != fx.m.mask || n.m.spread != fx.m.spread) {
+    memcpy(mvFrom, mvNow, sizeof(mvFrom));   // glide from wherever the head is now
+    for (auto &c : mvChanged) c = millis();
+  }
+  fx = n;
+  stateDirty = true;
+}
+
+void stopFx() { Fx n = fx; n.m.type = MV_OFF; n.c.type = CO_OFF; setFx(n); }
 
 // Scene -> flat target values. Maps the scene's per-fixture arrays onto the current fixtures;
 // anything missing (e.g. a fixture added later) gets its default value.
@@ -259,6 +345,7 @@ void startScene(int si, uint32_t ms) {
     ci++;
   }
   startFade(t, ms);
+  if (scenes[si].hasFx) setFx(scenes[si].fx);
 }
 
 void beginStep() {
@@ -268,7 +355,7 @@ void beginStep() {
   int si = findScene(st.sceneId);
   if (si >= 0) startScene(si, st.fade);
   inHold = false;
-  phaseStart = millis();
+  phaseStart = engMs;
   stateDirty = true;
 }
 
@@ -279,8 +366,26 @@ void playShow(int idx) {
   beginStep();
 }
 
+// Advances the engine clock, the beat and the effects by the real time since the last call
+void clockTick() {
+  static uint32_t last = millis();
+  static float rest = 0;
+  uint32_t real = millis();
+  float dt = (real - last) * (masterSpeed / 100.0f);
+  last = real;
+  double beats = dt * bpm / 60000.0;
+  beatPos += beats;
+  movePhase += beats / fx.m.beats;
+  movePhase -= 2 * floor(movePhase / 2);
+  rest += dt;
+  uint32_t whole = (uint32_t)rest;
+  rest -= whole;
+  engMs += whole;
+}
+
 void engineTick() {
-  uint32_t now = millis();
+  clockTick();
+  uint32_t now = engMs;
   if (fading) {
     float t = fadeLen ? (float)(now - fadeStart) / fadeLen : 1.0f;
     if (t >= 1.0f) { t = 1.0f; fading = false; }
@@ -304,6 +409,141 @@ void engineTick() {
 
 void applyDefaults() { startFade(chDef, 0); }
 
+// ---------------------------------------------------------------- Effects (call with mtx held)
+// They only change the output frame (o = copy of val[]), so the live values, scenes and fades stay as they are.
+
+// Glide from the current offset to the new one
+void mvGlide(size_t k) { mvFrom[k] = mvNow[k]; mvChanged[k] = millis(); }
+
+// Pan/tilt offset of fixture k, the n-th of cnt fixtures in the effect. x/y = center (0..1).
+// Tilt 0.5 points along the pan axis (straight up when the lamp stands). There pan only spins the beam, so a circle
+// drawn with raw pan/tilt values comes out as a figure 8. That is why the shapes use the beam's real direction.
+Off moveOffset(size_t k, float x, float y, int n, int cnt) {
+  const float DEG = (float)M_PI / 180;
+  const Fixture &fixt = cfg.fx[k];
+  float P = fixt.panDeg * DEG, T = fixt.tiltDeg * DEG;
+  float p = movePhase;
+  if ((fx.m.spread || fx.m.type == MV_WAVE) && cnt > 1) p += (float)n / cnt;   // the wave always runs along the fixtures
+  float a = p * 2 * (float)M_PI, size = fx.m.size / 100.0f;
+
+  float c = (y - 0.5f) * T;                    // angle between the beam and the pan axis
+  if (mvNeg[k] ? c > 3 * DEG : c < -3 * DEG) { // center dragged over to the other side: glide there
+    mvNeg[k] = !mvNeg[k];
+    mvGlide(k);
+  }
+  if (mvNeg[k]) c = -c;
+
+  float dPan, tilt, panMax;
+  if (fx.m.type == MV_CIRCLE || fx.m.type == MV_EIGHT) {
+    bool circle = fx.m.type == MV_CIRCLE;
+    float Rp = size * min(45 * DEG, T / 2 - 5 * DEG);
+    if (mvPolar[k] ? c > Rp + 10 * DEG : c < Rp + 5 * DEG) { mvPolar[k] = !mvPolar[k]; mvGlide(k); }
+    if (mvPolar[k]) {
+      // Center (almost) on the pan axis: draw around the axis itself. The motors then make long, even moves,
+      // which look much smoother than the few coarse 8-bit steps of a small shape off the axis.
+      if (circle) {                            // tilt stands still, pan goes once around, then back the same way
+        const float K = 0.97f;                 // triangle wave with rounded corners
+        panMax = min((float)M_PI, P / 2);
+        dPan = panMax * asinf(K * sinf(a / 2)) / asinf(K);
+        tilt = Rp;
+      } else {                                 // x = sin(a), y = 0.6 sin(2a) in polar form, tilt swings through the axis
+        panMax = atanf(1.2f);
+        dPan = atanf(1.2f * cosf(a));
+        tilt = atanf(tanf(Rp) * sinf(a) * sqrtf(1 + 1.44f * cosf(a) * cosf(a)));
+      }
+    } else {
+      float r = tanf(size * min(28 * DEG, T / 6));
+      c = constrain(c, atanf(1.7f * r + 0.08f), T / 2 - atanf(r));
+      // The shape is drawn on a surface: the ceiling (or floor) up to about 45 degrees, a wall facing the lamp beyond
+      float nrm = c * constrain((c - 45 * DEG) / (15 * DEG), 0.0f, 1.0f);
+      float u = r * (circle ? cosf(a) : sinf(a));              // along pan
+      float v = r * (circle ? sinf(a) : 0.6f * sinf(2 * a));   // along tilt
+      float dx = sinf(c) + v * cosf(nrm), dy = u, dz = cosf(c) - v * sinf(nrm);
+      tilt = atan2f(sqrtf(dx * dx + dy * dy), dz);
+      dPan = atan2f(dy, dx);
+      panMax = asinf(min(1.0f, r / sinf(c)));
+    }
+  } else {                                     // wave, sweep: swing around the pan axis
+    float ay = fx.m.type == MV_WAVE ? size * min(20 * DEG, T / 8) : 0;
+    c = constrain(c, min(30 * DEG, T / 4) + ay, T / 2 - ay);
+    panMax = min(size * 90 * DEG, P / 2);
+    dPan = panMax * sinf(a);
+    tilt = c + ay * sinf(2 * (float)M_PI * sinf(a));   // follows pan, so the way back retraces the same wave
+  }
+  if (mvNeg[k]) tilt = -tilt;
+  float m = min(panMax / P, 0.5f);             // near the end of the pan range the center moves inwards
+  return { constrain(x, m, 1 - m) - x + dPan / P, 0.5f + tilt / T - y };
+}
+
+float axisGet(const uint8_t *o, int c, int fine) { return (o[c] * 256 + (fine >= 0 ? o[fine] : 0)) / (fine >= 0 ? 65535.0f : 65280.0f); }
+void axisSet(uint8_t *o, int c, int fine, float v) {
+  v = constrain(v, 0.0f, 1.0f);
+  if (fine < 0) { o[c] = lroundf(v * 255); return; }
+  uint16_t w = lroundf(v * 65535);
+  o[c] = w >> 8; o[fine] = w & 255;
+}
+
+void hueRgb(float h, uint8_t *c) {   // h: 0..1, full saturation
+  for (int i = 0; i < 3; i++) {
+    float x = h * 6 + (i == 0 ? 0 : i == 1 ? 4 : 2);
+    x = fabsf(fmodf(x, 6) - 3) - 1;
+    c[i] = lroundf(constrain(x, 0.0f, 1.0f) * 255);
+  }
+}
+
+void applyMove(uint8_t *o) {
+  auto runs = [](size_t f) { return fx.m.type != MV_OFF && (fx.m.mask >> f & 1) && fixInfo[f].pan >= 0 && fixInfo[f].tilt >= 0; };
+  int cnt = 0, n = 0;
+  for (size_t f = 0; f < cfg.fx.size(); f++) cnt += runs(f);
+  for (size_t f = 0; f < cfg.fx.size(); f++) {
+    const FixInfo &i = fixInfo[f];
+    if (i.pan < 0 || i.tilt < 0) { mvNow[f] = { 0, 0 }; continue; }
+    float x = axisGet(o, i.pan, i.panFine), y = axisGet(o, i.tilt, i.tiltFine);
+    Off w = { 0, 0 };
+    if (runs(f)) w = moveOffset(f, x, y, n++, cnt);
+    uint32_t t = millis() - mvChanged[f];
+    float k = t >= MV_BLEND ? 1 : (float)t / MV_BLEND;
+    k = k * k * (3 - 2 * k);
+    mvNow[f] = { mvFrom[f].x + (w.x - mvFrom[f].x) * k, mvFrom[f].y + (w.y - mvFrom[f].y) * k };
+    if (mvNow[f].x == 0 && mvNow[f].y == 0) continue;
+    axisSet(o, i.pan, i.panFine, x + mvNow[f].x);
+    axisSet(o, i.tilt, i.tiltFine, y + mvNow[f].y);
+  }
+}
+
+void applyColorAndMaster(uint8_t *o) {
+  static const uint8_t STEPS[6][3] = { {255,0,0}, {255,180,0}, {0,255,0}, {0,255,255}, {0,0,255}, {160,0,255} };
+  double cyc = beatPos / fx.c.beats;           // whole cycles (rainbow, pulse) or steps (chase)
+  uint32_t step = (uint32_t)floor(cyc);
+  float ph = cyc - floor(cyc);
+  int cnt = 0, n = 0;
+  for (size_t f = 0; f < cfg.fx.size(); f++) cnt += (fx.c.mask >> f & 1) && fixInfo[f].hasLight;
+  for (size_t f = 0; f < cfg.fx.size(); f++) {
+    const FixInfo &i = fixInfo[f];
+    float level = 1;
+    if (fx.c.type != CO_OFF && (fx.c.mask >> f & 1) && i.hasLight) {
+      uint8_t rgb[3];
+      bool paint = false;
+      if (fx.c.type == CO_RAINBOW && i.hasRgb) { float h = ph + (float)n / cnt; hueRgb(h - floorf(h), rgb); paint = true; }
+      else if (fx.c.type == CO_PULSE) level = 0.5f + 0.5f * cosf(ph * 2 * (float)M_PI);   // brightest on the beat
+      else if (fx.c.type == CO_CHASE && cnt > 1) level = (int)(step % cnt) == n;           // the light runs along the fixtures
+      else if (fx.c.type == CO_CHASE && i.hasRgb) { memcpy(rgb, STEPS[step % 6], 3); paint = true; }   // one fixture: steps through colors
+      n++;
+      if (paint)
+        for (size_t c = cfg.fx[f].off, e = c + cfg.fx[f].ch.size(); c < e; c++) {
+          if (chKind[c] >= K_RED && chKind[c] <= K_BLUE) o[c] = rgb[chKind[c] - K_RED];
+          else if (chKind[c] == K_COLOR) o[c] = 0;
+        }
+    }
+    float m = masterDim / 100.0f;
+    if (level == 1 && masterDim == 100) continue;
+    for (size_t c = cfg.fx[f].off, e = c + cfg.fx[f].ch.size(); c < e; c++) {
+      if (chKind[c] == K_LASER) o[c] = lroundf(o[c] * m);       // effects leave the laser alone, the master dimmer does not
+      else if (i.hasDimmer ? chKind[c] == K_DIMMER : chLight[c]) o[c] = lroundf(o[c] * m * level);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- DMX output (separate FreeRTOS task)
 void buildFrame() {
   uint8_t frame[513];
@@ -312,13 +552,17 @@ void buildFrame() {
   if (art) {
     memcpy(frame + 1, artBuf, 512);
   } else {
+    static uint8_t out[MAXV];
     memset(frame + 1, 0, 512);
     lock();
+    memcpy(out, val, sizeof(out));
+    applyMove(out);
+    applyColorAndMaster(out);
     // Blackout: only light-emitting channels go to 0, the head does not move
     for (auto &f : cfg.fx)
       for (size_t i = 0; i < f.ch.size(); i++) {
         int a = f.start + i;            // 1-based DMX address
-        if (a >= 1 && a <= 512) frame[a] = (blackout && chLight[f.off + i]) ? 0 : val[f.off + i];
+        if (a >= 1 && a <= 512) frame[a] = (blackout && chLight[f.off + i]) ? 0 : out[f.off + i];
       }
     unlock();
   }
@@ -375,6 +619,10 @@ String stateJson() {
   if (playIdx >= 0) { d["play"] = shows[playIdx].id; d["step"] = stepIdx; }
   else d["play"] = nullptr;
   d["bo"] = blackout;
+  writeFx(d["fx"].to<JsonObject>(), fx);
+  d["md"] = masterDim;
+  d["ms"] = masterSpeed;
+  d["bpm"] = lroundf(bpm * 10) / 10.0;
   unlock();
   d["art"] = cfg.artnet && artLast && (millis() - artLast < 3000);
   String s;
@@ -407,12 +655,25 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     if (si >= 0) { stopShow(); startScene(si, d["fade"] | 0); }
   } else if (c == "play") {
     playShow(findShow(d["id"] | ""));
-  } else if (c == "stop") {
-    stopShow(); stateDirty = true;
+  } else if (c == "stop") {                 // stops the show and the effects, the light stays as it is
+    stopShow(); stopFx();
+  } else if (c == "fx") {                   // {"c":"fx","fx":{"m":{"t":1,"f":1}}} – see readFx()
+    Fx n = fx;
+    readFx(d["fx"], n);
+    setFx(n);
+  } else if (c == "master") {               // {"c":"master","dim":80,"speed":150}
+    masterDim = constrain((int)(d["dim"] | (int)masterDim), 0, 100);
+    masterSpeed = constrain((int)(d["speed"] | (int)masterSpeed), 10, 200);
+    stateDirty = true;
+  } else if (c == "bpm") {                  // {"c":"bpm","v":128,"tap":true} – tap: this moment is a beat
+    float v = d["v"] | 0.0f;
+    if (v > 0 && v != bpm) { bpm = constrain(v, 40.0f, 240.0f); bpmSaveAt = millis() + 3000; if (!bpmSaveAt) bpmSaveAt = 1; }
+    if (d["tap"] | false) beatPos = floor(beatPos + 0.5);
+    stateDirty = true;
   } else if (c == "blackout") {
     blackout = d["on"] | false; stateDirty = true;
   } else if (c == "defaults") {
-    stopShow(); applyDefaults();
+    stopShow(); stopFx(); applyDefaults();
   }
   unlock();
 }
@@ -570,6 +831,7 @@ void setupHttp() {
 
   server.on("/api/factory", HTTP_POST, [](AsyncWebServerRequest *r) {
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
+    LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
     needRestart = true; restartAt = millis() + 800; sendOk(r);
   });
 
@@ -609,6 +871,9 @@ void setup() {
   rawShows = readFile("/shows.json", "[]");
   if (!parseShows(rawShows, shows)) { rawShows = "[]"; shows.clear(); }
 
+  float savedBpm = readFile("/tempo.txt", "120").toFloat();
+  if (savedBpm >= 40 && savedBpm <= 240) bpm = savedBpm;
+
   applyDefaults();
   if (cfg.autoplay.length()) playShow(findShow(cfg.autoplay));
 
@@ -631,6 +896,7 @@ void loop() {
     lock(); engineTick(); unlock();
   }
   if (cfg.artnet) artnetPoll();
+  if (bpmSaveAt && (int32_t)(now - bpmSaveAt) > 0) { bpmSaveAt = 0; writeFile("/tempo.txt", String(bpm, 1)); }
   ideOtaPoll();
 
   // broadcast state at most 10x per second
