@@ -1,0 +1,190 @@
+# BeamPad – ESP32 DMX controller for your phone
+
+🇭🇺 Magyarul: [README.hu.md](README.hu.md)
+
+BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ESP32 creates its own WiFi network; your phone connects to it and controls the DMX fixture(s) from a web app (no app store needed – add it to the home screen). Scenes and shows are stored on the ESP32, so a show can run without a phone and even start automatically on power-up.
+
+**Features**
+- Live control: pan/tilt touch pad (16-bit if the fixture has fine channels), dimmer, color buttons and a slider for every channel
+- **Multiple fixtures**, each with its own DMX address and channel map; control them one by one or together (“All”)
+- Scenes with fade (0–5 s)
+- Shows: scenes chained together with per-step fade and hold times, looping
+- Autoplay: a chosen show starts on power-up
+- Blackout (turns the light off without moving the head) and Stop buttons
+- Art-Net input: QLC+ can still control the fixtures over WiFi
+- Backup download / restore (.json)
+- Bilingual UI (English / Hungarian), follows the phone's language, switchable in Settings
+
+**Default fixture:** 13-channel “super mini moving head” (per its manual):
+1 Pan · 2 Tilt · 3 Movement speed · 4 Dimmer · 5 Strobe · 6 Red · 7 Green · 8 Blue · 9 White · 10 Laser · 11 Light ring effect · 12 Light ring speed · 13 Macro/mode.
+The channel map can be edited freely in Settings for other fixtures. Set the fixture to **d512** (DMX mode) and its address to the configured start address.
+
+---
+
+## 1. Parts
+
+| # | Part | Notes |
+|---|------|-------|
+| 1 | **ESP32-S3-DevKitC-1 N16R8** (16 MB flash, 8 MB PSRAM) | A classic ESP32 (WROOM-32 DevKit) also works with the same pins |
+| 2 | **MAX3485 TTL-to-RS485 module, 3.3 V** | Must be a 3.3 V part. The 5 V MAX485 modules are not reliable at 3.3 V |
+| 3 | **XLR socket, female, 3-pin** (e.g. Neutrik NC3FD-L-1) | 5-pin XLR also works, pins 1–3 are the same |
+| 4 | 120 Ω resistor, 0.25 W (any tolerance) + a **male** XLR plug | Terminator, only if needed |
+| 5 | Power: USB-C phone charger (5 V, ≥ 1 A), *or* a built-in 5 V AC-DC module (e.g. Hi-Link HLK-5M05 / HLK-10M05) | |
+| 6 | Enclosure, wires, screws | |
+
+Optional: an isolated 3.3 V RS485 module with automatic direction control. With it, GPIO4 is not needed.
+
+---
+
+## 2. Wiring
+
+See **[wiring.svg](wiring.svg)**.
+
+| ESP32 pin | → | RS485 module |
+|-----------|---|--------------|
+| 3V3 | → | VCC |
+| GND | → | GND |
+| GPIO17 | → | DI (on modules labelled EN/RXD/TXD: **RXD**) |
+| GPIO4 | → | DE **and** RE tied together (on EN/RXD/TXD modules: **EN**) |
+| – | | RO: not needed |
+
+| RS485 module | → | XLR socket (female) |
+|--------------|---|---------------------|
+| A | → | pin 3 (Data+) |
+| B | → | pin 2 (Data−) |
+| GND | → | pin 1 (ground/shield) |
+
+**Finding the pins on the ESP32-S3-DevKitC-1:** hold the board with the antenna up and the USB-C ports down. In the **left** pin row, counting from the top: 1 = 3V3, 2 = 3V3, 3 = RST, **4 = GPIO4**, 5 = GPIO5, 6 = GPIO6, 7 = GPIO7, 8 = GPIO15, 9 = GPIO16, **10 = GPIO17**. GND is at the bottom of the left row or the top of the right row.
+
+**Power**
+- **USB charger (recommended):** plug the charger into the S3's **“COM”** (UART) USB-C port.
+- **External 5 V:** +5 V → the **5Vin** pin, GND → **GND**. Never connect 5 V to the 3V3 pin. Disconnect the external supply while the board is plugged into a computer.
+- **Built-in AC-DC module:** insulate the mains side properly, use strain relief and a small fuse (e.g. 0.5 A slow).
+
+**DMX chain:** BeamPad → DMX cable → fixture 1 DMX IN → fixture 1 DMX OUT → fixture 2 DMX IN → … Up to 32 fixtures. A 120 Ω terminator (soldered between pins 2 and 3 of a male XLR plug) goes into the DMX OUT of the last fixture. With one fixture and a short cable it is usually not needed.
+
+> If the fixture does not respond: on EN/RXD/TXD modules make sure GPIO17 goes to **RXD**, then try **swapping A and B**. Module makers do not label these consistently.
+
+---
+
+## 3. Installation: Arduino IDE setup and flashing the ESP32
+
+Tested on Windows and macOS with Arduino IDE 2.3 and the esp32 core 3.x.
+
+### Dependencies – summary
+
+| What | Version | Where |
+|------|---------|-------|
+| Arduino IDE | 2.x | arduino.cc/en/software |
+| esp32 by Espressif Systems (board package) | 3.x (tested: 3.0.7, 3.3.13) | Boards Manager (3.2) |
+| ArduinoJson by Benoit Blanchon | 7.x | Library Manager (3.3) |
+| Async TCP by ESP32Async | 3.x | Library Manager (3.3) |
+| ESP Async WebServer by ESP32Async | 3.x | Library Manager (3.3) |
+| Silicon Labs CP210x USB driver | – | only if no port shows up (3.6) |
+| Python 3 | – | only if you modify the web UI (web/index.html): `python3 tools/embed.py` |
+
+The built-in libraries (WiFi, LittleFS, ESPmDNS) come with the esp32 package.
+
+### 3.1 Install the Arduino IDE
+Download and install **Arduino IDE 2** from https://www.arduino.cc/en/software
+
+### 3.2 Add ESP32 support (once)
+1. **File → Preferences…**
+2. In **“Additional boards manager URLs”** enter
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+   and click **OK**.
+3. Open the **Boards Manager** (second icon in the left sidebar) and search for `esp32`.
+4. On the **“esp32 by Espressif Systems”** card pick the **latest 3.x** version (e.g. 3.3.13) and click **INSTALL**. This takes a few minutes.
+   ⚠️ Do not pick 4.x – it has not been tested.
+
+### 3.3 Install the libraries (once)
+Open the **Library Manager** (third icon, books) and install these three:
+
+| Search for | Exact name and author |
+|------------|-----------------------|
+| `ArduinoJson` | **ArduinoJson** by Benoit Blanchon (7.x) |
+| `Async TCP` | **Async TCP** by **ESP32Async** |
+| `ESP Async WebServer` | **ESP Async WebServer** by **ESP32Async** |
+
+⚠️ There are several similarly named libraries (e.g. by *me-no-dev* or *lacamera*). Always pick the one by **ESP32Async**. If asked about dependencies, click **INSTALL ALL**.
+
+### 3.4 Open the project
+1. Unzip the release zip.
+2. **File → Open…** and open `beampad/beampad.ino`.
+   Three tabs appear: `beampad.ino`, `index_html.h`, `main.cpp`.
+
+### 3.5 Board settings (Tools menu)
+
+| Setting | ESP32-S3 (N16R8) | Classic ESP32 (WROOM-32) |
+|---------|------------------|--------------------------|
+| Board | **ESP32S3 Dev Module** | **ESP32 Dev Module** |
+| Flash Size | **16MB (128Mb)** | 4MB (default) |
+| PSRAM | **OPI PSRAM** | – |
+| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
+| USB CDC On Boot | **Disabled** | – |
+| Everything else | default | default |
+
+⚠️ The **Partition Scheme** matters: without it scenes and settings are not saved.
+
+### 3.6 Upload
+1. If the ESP32 has an external 5 V supply, **disconnect it** while uploading.
+2. Connect the board with a **data** cable. On the S3 use the **“COM”** USB-C port (next to the CP2102 chip), not the native “USB” port.
+3. **Tools → Port**: select the port that appears (Windows: `COM3`, `COM5`…, macOS: `/dev/cu.usbserial-…` or `/dev/cu.SLAB_USBtoUART`). The bottom-right corner should then show *“ESP32S3 Dev Module on COMx”*.
+   - No port? Install the Silicon Labs **CP210x** driver (silabs.com → “CP210x Universal Windows Driver” / “CP210x VCP Mac OSX Driver”), replug the board, and try another cable (many USB-C cables are charge-only).
+4. Click **→ (Upload)**.
+   - The **first build is slow** (3–5 minutes, “Compiling sketch…”). Do not cancel.
+   - Then “Connecting…” appears, followed by percentages.
+   - If it hangs at “Connecting…”: hold the board's **BOOT** button until the percentages start.
+5. Done when you see **“Hash of data verified.”** and **“Hard resetting via RTS pin…”**
+6. Optional check: **Tools → Serial Monitor** (115200 baud), press **RST** on the board. You should see `AP: BeamPad -> http://192.168.4.1`
+
+### 3.7 Updating to a new version
+Upload the new version the same way (3.4–3.6). **Scenes, shows and settings are kept** – uploading does not erase them. To wipe everything, enable *Tools → Erase All Flash Before Sketch Upload* first, or use Settings → Factory reset in the app.
+
+**PlatformIO** (advanced): a `platformio.ini` is included (`pio run -e esp32s3 -t upload`). This path is untested; the Arduino IDE path is the verified one.
+
+---
+
+## 4. First use from a phone
+
+1. Join the **BeamPad** WiFi network. Password: **beampad123**. If the phone says “No internet connection”, stay connected anyway.
+2. Open **http://192.168.4.1** in the browser.
+3. iPhone: Share → **“Add to Home Screen”**. From then on it opens like an app.
+4. In **Settings**:
+   - check the fixture's **start address**; it must match the DMX address set on the fixture (e.g. A001 = 1).
+   - if a channel behaves differently than listed, fix its name and type here.
+   - optionally enter your **home WiFi**. The ESP32 then joins it as well (while keeping its own network), and you can reach it at **http://beampad.local** (or the IP shown in Settings) with internet on the phone at the same time.
+   - change the BeamPad network password.
+5. **Live** tab: set up the light, then tap **“Save as scene”**.
+6. **Shows** tab → **New show** → pick scenes, fade and hold times → Save → ▶
+7. To start a show automatically on power-up: *Settings → On startup*.
+
+**Multiple fixtures:** *Settings → Fixtures → New fixture*. The next free address is assigned automatically (1, 14, 27…); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+
+**Using QLC+:** enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
+
+---
+
+## 5. Troubleshooting
+
+| Symptom | What to check |
+|---------|---------------|
+| No BeamPad WiFi | Is the board powered? Does the Serial Monitor show the “AP:” line? |
+| UI works but the fixture does not react | On EN/RXD/TXD modules GPIO17 must go to **RXD**; swap A and B; does the fixture's DMX address match the start address; is the fixture in DMX mode (d512, not auto/sound) |
+| Fixture flickers | 120 Ω terminator at the end of the chain; use proper DMX or microphone cable |
+| Wrong channel moves | Fix the channel map in Settings |
+| Forgotten WiFi password | Re-upload with *Tools → Erase All Flash Before Sketch Upload: Enabled*; this wipes everything and restores the default beampad123 |
+
+---
+
+## Files
+
+- `beampad/main.cpp` – the firmware
+- `beampad/index_html.h` – the web UI, generated from `web/index.html`
+- `web/index.html` – web UI source (English and Hungarian). After editing run `python3 tools/embed.py` to regenerate `index_html.h`.
+- `wiring.svg` / `wiring.hu.svg` – wiring diagram (English / Hungarian)
+- `platformio.ini` – PlatformIO alternative
+
+## License
+
+MIT – see [LICENSE](LICENSE).

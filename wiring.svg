@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" font-family="Helvetica, Arial, sans-serif" font-size="15">
+  <rect width="1000" height="620" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="bold">BeamPad – wiring</text>
+
+  <!-- USB charger -->
+  <rect x="30" y="250" width="120" height="80" rx="10" fill="#eee" stroke="#555"/>
+  <text x="90" y="282" text-anchor="middle" font-weight="bold">USB-C charger</text>
+  <text x="90" y="302" text-anchor="middle">5 V, min. 1 A</text>
+  <line x1="150" y1="290" x2="200" y2="290" stroke="#555" stroke-width="5"/>
+  <text x="175" y="280" text-anchor="middle" font-size="12">„COM”</text>
+
+  <!-- ESP32 -->
+  <rect x="200" y="120" width="230" height="360" rx="12" fill="#1f3b63" stroke="#0d1f36" stroke-width="2"/>
+  <text x="315" y="152" text-anchor="middle" fill="#fff" font-weight="bold" font-size="18">ESP32-S3</text>
+  <text x="315" y="172" text-anchor="middle" fill="#cfe0ff" font-size="13">(or classic ESP32 DevKit)</text>
+  <g fill="#fff" font-size="15">
+    <circle cx="430" cy="220" r="7" fill="#f2c94c"/><text x="415" y="225" text-anchor="end">3V3</text>
+    <circle cx="430" cy="270" r="7" fill="#f2c94c"/><text x="415" y="275" text-anchor="end">GND</text>
+    <circle cx="430" cy="320" r="7" fill="#f2c94c"/><text x="415" y="325" text-anchor="end">GPIO17 (TX2)</text>
+    <circle cx="430" cy="370" r="7" fill="#f2c94c"/><text x="415" y="375" text-anchor="end">GPIO4</text>
+  </g>
+
+  <!-- RS485 module -->
+  <rect x="560" y="170" width="170" height="260" rx="10" fill="#2b6cb0" stroke="#1a4480" stroke-width="2"/>
+  <text x="645" y="200" text-anchor="middle" fill="#fff" font-weight="bold">MAX3485</text>
+  <text x="645" y="218" text-anchor="middle" fill="#dbeafe" font-size="12">RS485 module 3.3 V</text>
+  <g fill="#fff">
+    <circle cx="560" cy="245" r="7" fill="#f2c94c"/><text x="575" y="250">VCC</text>
+    <circle cx="560" cy="270" r="7" fill="#f2c94c"/><text x="575" y="275">GND</text>
+    <circle cx="560" cy="320" r="7" fill="#f2c94c"/><text x="575" y="325">DI / RXD*</text>
+    <circle cx="560" cy="360" r="7" fill="#f2c94c"/><text x="575" y="365">DE / EN*</text>
+    <circle cx="560" cy="385" r="7" fill="#f2c94c"/><text x="575" y="390">RE</text>
+    <text x="575" y="415" font-size="11" fill="#dbeafe">* on EN/RXD/TXD modules</text>
+    <circle cx="730" cy="280" r="7" fill="#f2c94c"/><text x="715" y="285" text-anchor="end">A</text>
+    <circle cx="730" cy="330" r="7" fill="#f2c94c"/><text x="715" y="335" text-anchor="end">B</text>
+    <circle cx="730" cy="380" r="7" fill="#f2c94c"/><text x="715" y="385" text-anchor="end">GND</text>
+  </g>
+
+  <!-- ESP -> module wires -->
+  <path d="M437 220 H500 V245 H553" fill="none" stroke="#e53e3e" stroke-width="3"/>
+  <path d="M437 270 H553" fill="none" stroke="#111" stroke-width="3"/>
+  <path d="M437 320 H553" fill="none" stroke="#38a169" stroke-width="3"/>
+  <path d="M437 370 H520 V360 H553" fill="none" stroke="#d69e2e" stroke-width="3"/>
+  <path d="M520 370 V385 H553" fill="none" stroke="#d69e2e" stroke-width="3"/>
+  <text x="495" y="404" text-anchor="middle" font-size="12" fill="#8a6100">DE+RE tied together</text>
+
+  <!-- XLR -->
+  <circle cx="870" cy="330" r="75" fill="#ddd" stroke="#444" stroke-width="3"/>
+  <text x="870" y="232" text-anchor="middle" font-weight="bold">XLR socket (female)</text>
+  <text x="870" y="250" text-anchor="middle" font-size="12">(pin numbers are printed on it)</text>
+  <circle cx="830" cy="300" r="11" fill="#fff" stroke="#444"/><text x="830" y="305" text-anchor="middle" font-weight="bold">1</text>
+  <circle cx="910" cy="300" r="11" fill="#fff" stroke="#444"/><text x="910" y="305" text-anchor="middle" font-weight="bold">2</text>
+  <circle cx="870" cy="370" r="11" fill="#fff" stroke="#444"/><text x="870" y="375" text-anchor="middle" font-weight="bold">3</text>
+  <!-- module -> XLR -->
+  <path d="M737 280 H775 V420 H870 V381" fill="none" stroke="#805ad5" stroke-width="3"/>
+  <path d="M737 330 H760 V200 H930 V300 H921" fill="none" stroke="#3182ce" stroke-width="3"/>
+  <path d="M737 380 H790 V300 H819" fill="none" stroke="#111" stroke-width="3"/>
+  <g font-size="13">
+    <text x="800" y="440">3 = Data+  ← A</text>
+    <text x="800" y="458">2 = Data−  ← B</text>
+    <text x="800" y="476">1 = GND (shield)</text>
+  </g>
+
+  <!-- chain -->
+  <g font-size="14">
+    <rect x="30" y="520" width="940" height="80" rx="10" fill="#f7f7f7" stroke="#bbb"/>
+    <text x="50" y="548" font-weight="bold">Chain:</text>
+    <text x="100" y="548">XLR socket → DMX cable → fixture 1 DMX IN · fixture 1 DMX OUT → fixture 2 DMX IN → …</text>
+    <text x="100" y="572">Last fixture DMX OUT: 120 Ω terminator (in a male XLR plug, between pins 2 and 3) – usually not needed for one fixture.</text>
+    <text x="100" y="592">If the fixture does not respond: swap the A and B wires (module makers label them inconsistently).</text>
+  </g>
+</svg>

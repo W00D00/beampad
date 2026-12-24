@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+build/
+*.bin
+__pycache__/
+.DS_Store

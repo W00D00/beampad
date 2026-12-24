@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BeamPad">
+<meta name="theme-color" content="#111318">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>BeamPad</title>
+<style>
+:root{--bg:#111318;--card:#1b1e26;--card2:#252935;--fg:#eef0f5;--mut:#8b91a3;--acc:#7c5cff;--ok:#2ecc71;--bad:#ff4d5e;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:rgba(17,19,24,.92);backdrop-filter:blur(10px);display:flex;align-items:center;gap:8px;padding:10px 14px}
+header h1{font-size:19px;margin:0;flex:1;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}
+.dot.on{background:var(--ok)}
+main{padding:4px 14px 20px;max-width:640px;margin:0 auto}
+section{display:none}section.act{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0c0e12;border-top:1px solid #222;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 0 8px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:21px;font-weight:400}
+nav button.act{color:var(--fg)}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin:12px 0}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+button.b{background:var(--card2);color:var(--fg);border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600}
+button.b.p{background:var(--acc)}button.b.d{background:#3a1d22;color:#ff8a95}button.b.s{padding:7px 10px;font-size:14px}
+button.b:active{filter:brightness(1.3)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.banner{background:#3b2f00;color:#ffd54a;border-radius:10px;padding:10px 12px;margin:10px 0;display:none}
+.banner.on{display:block}
+#bo.on{background:var(--bad)}
+/* XY pad */
+#xy{position:relative;width:100%;aspect-ratio:1/1;max-height:60vh;background:radial-gradient(circle at center,#2a2f3d 0,#171a21 70%);border-radius:var(--r);touch-action:none;overflow:hidden}
+#xy:before,#xy:after{content:"";position:absolute;background:#ffffff14}
+#xy:before{left:50%;top:0;bottom:0;width:1px}#xy:after{top:50%;left:0;right:0;height:1px}
+#xyd{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 6px #7c5cff44,0 0 24px #7c5cffaa;pointer-events:none}
+#xyl{position:absolute;left:10px;bottom:8px;color:var(--mut);font-size:13px;pointer-events:none}
+/* sliders */
+.sl{display:grid;grid-template-columns:1fr 46px;gap:2px 10px;align-items:center;margin:10px 0}
+.sl label{font-size:14px;color:var(--mut)}.sl label i{font-style:normal;opacity:.6;font-size:12px}
+.sl output{grid-row:span 2;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--card2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 1px 4px #0008}
+input[type=range].big::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#222,#fff)}
+input[type=range].big::-webkit-slider-thumb{width:36px;height:36px;margin-top:-11px}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.colors button{height:48px;border-radius:12px;border:2px solid #ffffff22;font-size:12px;color:#000;font-weight:700}
+/* lists */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{background:var(--card2);border-radius:12px;padding:14px 12px;min-height:66px;display:flex;align-items:center;gap:8px;position:relative}
+.tile .n{flex:1;font-weight:600;word-break:break-word}
+.tile .sw{width:14px;height:14px;border-radius:50%;flex:none}
+.tile.on{outline:2px solid var(--acc)}
+.more{background:none;border:0;color:var(--mut);font-size:22px;padding:0 4px}
+.li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff10}
+.li:last-child{border:0}
+input[type=text],input[type=number],input[type=password],select{background:var(--card2);color:var(--fg);border:1px solid #ffffff14;border-radius:9px;padding:9px 10px;font-size:16px;width:100%}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.f{margin:10px 0}.f>span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.steps .st{display:grid;grid-template-columns:1fr 62px 62px;gap:6px;background:var(--card2);border-radius:10px;padding:8px;margin:8px 0}
+.steps .st .ctl{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.steps small{color:var(--mut);font-size:11px}
+.chs .chr{display:grid;grid-template-columns:28px 1fr 96px;gap:6px;align-items:center;margin:6px 0}
+.chs .chr2{display:flex;gap:8px;align-items:center;grid-column:2/-1;font-size:13px;color:var(--mut)}
+.chs .chr2 input[type=number]{width:70px}
+.mut{color:var(--mut);font-size:13px}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px}
+.seg button{flex:1;background:none;border:0;color:var(--mut);padding:7px 0;border-radius:8px;font-size:14px}
+.seg button.act{background:var(--acc);color:#fff}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;-webkit-overflow-scrolling:touch}
+.chips button{flex:none;background:var(--card2);color:var(--fg);border:2px solid transparent;border-radius:20px;padding:8px 14px;font-size:14px;font-weight:600}
+.chips button.on{border-color:var(--acc);background:#7c5cff33}
+.fxc{border:1px solid #ffffff14;border-radius:12px;padding:10px;margin:10px 0}
+.warn{color:#ffb84d;font-size:13px}
+.playing{background:linear-gradient(90deg,#7c5cff33,#7c5cff11)}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot" id="dot"></span>BeamPad</h1>
+  <button class="b s" id="stopB" style="display:none" data-i18n="stop">■ Stop</button>
+  <button class="b s" id="bo" data-i18n="blackout" data-i18n-title="blackoutTip">Blackout</button>
+</header>
+<main>
+  <div class="banner" id="artB" data-i18n="artnetActive"></div>
+  <div class="banner" id="playB"></div>
+
+  <!-- LIVE -->
+  <section id="t-live" class="act">
+    <div class="chips" id="fxChips"></div>
+    <div class="card" id="xyCard">
+      <div id="xy"><div id="xyd"></div><div id="xyl"></div></div>
+      <div class="row" style="margin-top:10px">
+        <button class="b s" id="center" data-i18n="center"></button>
+        <span class="grow"></span>
+        <label class="mut row" style="gap:6px"><span data-i18n="fine"></span> <input type="checkbox" id="fine"></label>
+      </div>
+    </div>
+    <div class="card" id="dimCard">
+      <h2 data-i18n="dimmer"></h2>
+      <input type="range" class="big" min="0" max="255" id="dimS">
+    </div>
+    <div class="card" id="colCard">
+      <h2 data-i18n="colors"></h2>
+      <div class="colors" id="colors"></div>
+    </div>
+    <div class="card">
+      <div class="row"><button class="b p grow" id="saveScene" data-i18n="saveScene"></button><button class="b" id="defs" data-i18n="defaults"></button></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="allChannels"></h2>
+      <div id="sliders"></div>
+    </div>
+  </section>
+
+  <!-- SCENES -->
+  <section id="t-scenes">
+    <div class="card">
+      <h2 data-i18n="fadeTime"></h2>
+      <div class="seg" id="fadeSeg"></div>
+    </div>
+    <div class="grid" id="sceneGrid"></div>
+    <p class="mut" id="noScenes" data-i18n="noScenes"></p>
+  </section>
+
+  <!-- SHOWS -->
+  <section id="t-shows">
+    <div id="showList"></div>
+    <button class="b p" id="newShow" style="width:100%;margin-top:6px" data-i18n="newShow"></button>
+    <div class="card" id="showEd" style="display:none">
+      <h2 data-i18n="editShow"></h2>
+      <div class="f"><span data-i18n="name"></span><input type="text" id="seName"></div>
+      <label class="row f"><input type="checkbox" id="seLoop"> <span data-i18n="loop"></span></label>
+      <div class="steps" id="seSteps"></div>
+      <div class="row"><button class="b" id="seAdd" data-i18n="addStep"></button></div>
+      <p class="mut" data-i18n="stepHelp"></p>
+      <div class="row"><button class="b p grow" id="seSave" data-i18n="save"></button><button class="b" id="seCancel" data-i18n="cancel"></button></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="t-set">
+    <div class="card">
+      <h2 data-i18n="language"></h2>
+      <div class="seg" id="langSeg"><button data-l="en">English</button><button data-l="hu">Magyar</button></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="fixtures"></h2>
+      <div id="fxList"></div>
+      <div class="row"><button class="b s" id="fxAdd" data-i18n="addFixture"></button><button class="b s" id="fxDup" data-i18n="dupFixture"></button></div>
+      <p class="mut" data-i18n="fixtureHelp"></p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="onStartup"></h2>
+      <div class="f"><span data-i18n="autoplay"></span><select id="cAuto"></select></div>
+    </div>
+    <div class="card">
+      <h2>WiFi</h2>
+      <div class="f"><span data-i18n="apSsid"></span><input type="text" id="cApS"></div>
+      <div class="f"><span data-i18n="apPass"></span><input type="text" id="cApP"></div>
+      <div class="f"><span data-i18n="staSsid"></span><input type="text" id="cStS" autocomplete="off"></div>
+      <div class="f"><span data-i18n="staPass"></span><input type="password" id="cStP" autocomplete="off"></div>
+      <div class="f"><span data-i18n="host"></span><input type="text" id="cHost"></div>
+      <p class="mut" id="ipInfo"></p>
+    </div>
+    <div class="card">
+      <h2>Art-Net (QLC+)</h2>
+      <label class="row f"><input type="checkbox" id="cArt"> <span data-i18n="artnetOn"></span></label>
+      <div class="f"><span data-i18n="universe"></span><input type="number" id="cUni" min="0" max="32767"></div>
+    </div>
+    <button class="b p" id="cSave" style="width:100%" data-i18n="saveSettings"></button>
+    <div class="card">
+      <h2 data-i18n="backup"></h2>
+      <div class="row"><button class="b s" id="exp" data-i18n="download"></button><button class="b s" id="impB" data-i18n="restore"></button><input type="file" id="imp" accept=".json,application/json" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="system"></h2>
+      <div class="row"><button class="b s" id="rst" data-i18n="restart"></button><button class="b s d" id="fac" data-i18n="factory"></button></div>
+      <p class="mut" id="fwInfo"></p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-t="live" class="act"><b>◎</b><span data-i18n="tabLive"></span></button>
+  <button data-t="scenes"><b>▦</b><span data-i18n="tabScenes"></span></button>
+  <button data-t="shows"><b>▶</b><span data-i18n="tabShows"></span></button>
+  <button data-t="set"><b>⚙</b><span data-i18n="tabSettings"></span></button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+/* ---------- Translations (English / Hungarian) ---------- */
+const I18N={
+en:{stop:"■ Stop",blackout:"Blackout",blackoutTip:"Turns the light off; the head does not move",
+artnetActive:"Art-Net control active (e.g. QLC+). While Art-Net data arrives, the ESP32 outputs it.",
+center:"Center",fine:"Fine",dimmer:"Dimmer",colors:"Colors",saveScene:"＋ Save as scene",defaults:"Defaults",allChannels:"All channels",
+fadeTime:"Fade time",noScenes:"No scenes yet. Set up the light on the Live tab, then tap “Save as scene”.",
+newShow:"＋ New show",editShow:"Edit show",name:"Name",loop:"Loop at the end",addStep:"＋ Step",
+stepHelp:"Fade = seconds to blend in from the previous step. Hold = seconds to stay like this afterwards.",
+save:"Save",cancel:"Cancel",del:"Delete",language:"Language",fixtures:"Fixtures",addFixture:"＋ New fixture (mini moving head, 13 ch)",dupFixture:"＋ Copy of the last one",
+fixtureHelp:"The start address is what you set on the fixture's display (e.g. A001 = 1, A014 = 14). The type decides what appears on the Live tab (pan/tilt pad, dimmer, colors). With “fade” off the channel jumps instead of fading (modes, laser, strobe).",
+onStartup:"On startup",autoplay:"Show to start automatically (runs without a phone)",
+apSsid:"Own network name (ESP32 access point)",apPass:"Own network password (min. 8 characters, empty = open)",
+staSsid:"Home WiFi name (optional)",staPass:"Home WiFi password",host:"Network name (→ http://NAME.local)",
+artnetOn:"Receive Art-Net",universe:"Universe (in QLC+: the Art-Net output universe, counted from 0)",
+saveSettings:"Save settings",backup:"Backup",download:"Download (.json)",restore:"Restore",system:"System",restart:"Restart",factory:"Factory reset",
+tabLive:"Live",tabScenes:"Scenes",tabShows:"Shows",tabSettings:"Settings",
+all:"All",fixture:"Fixture",sameOthers:n=>` (+${n} other fixture${n>1?"s":""} the same way)`,
+error:"Error: ",migrated:"Channel map updated to the manufacturer's manual",
+sceneName:"Scene name:",scene:"Scene",sceneSaved:"Scene saved",saved:"Saved",sec:"s",
+sceneMenu:n=>`“${n}”\n1 = rename\n2 = overwrite with current settings\n3 = move up\n4 = move down\n5 = delete`,
+newName:"New name:",confirmDel:n=>`Delete ${n}?`,
+steps:"steps",loops:"loops",noShows:"No shows yet. Save a few scenes first, then chain them here.",
+needScene:"Save at least one scene first",confirmDelShow:"Delete this show?",
+stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",needStep:"Add at least one step",showSaved:"Show saved",
+playing:(n,i,c,s)=>`▶ ${n} – step ${i}/${c}${s?": "+s:""}`,
+start:"Start address",channels:"channels",chOpen:"Channels ▲",chClosed:"Channels ▼",overlap:"⚠ Address range overlaps another fixture.",
+def:"Default:",fades:"fade",addCh:"＋ Channel",factoryMap:"Factory map (13 ch)",none:"– none (default values) –",
+staOk:(ip,h)=>`Home WiFi: connected, IP: ${ip} (or http://${h}.local)`,staFail:"Home WiFi: not connected",
+confirmDelFx:n=>`Delete ${n}? (Its values saved in scenes will be lost.)`,max32:"At most 32 channels",channel:"Channel",
+confirmFactoryMap:"Restore the factory 13-channel map?",max16:"At most 16 fixtures",added:"Added – don't forget to save",
+pass8:"The password must be at least 8 characters",max512:"At most 512 channels in total",
+restarting:"Saved. The ESP32 restarts because of the WiFi change…",settingsSaved:"Settings saved",
+confirmImport:"Overwrite the current scenes, shows and settings?",restored:"Restored",badFile:"Invalid file",
+confirmRestart:"Restart the ESP32?",restartingNow:"Restarting…",confirmFactory:"ALL scenes, shows and settings will be deleted. Are you sure?",
+factoryDone:"Factory reset, restarting…",noConn:"Cannot reach the ESP32",
+types:{pan:"Pan",panfine:"Pan fine",tilt:"Tilt",tiltfine:"Tilt fine",dimmer:"Dimmer",red:"Red",green:"Green",blue:"Blue",white:"White",amber:"Amber",uv:"UV",strobe:"Strobe",speed:"Speed",laser:"Laser",function:"Function",color:"Color wheel",gobo:"Gobo",generic:"Other"},
+colorNames:["Red","Green","Blue","White","Yellow","Orange","Purple","Pink","Cyan","Warm","All","Off"],
+defCh:["Pan (X)","Tilt (Y)","Movement speed","Dimmer","Strobe","Red","Green","Blue","White","Green laser","Light ring effect","Light ring speed","Macro / mode"]},
+hu:{stop:"■ Stop",blackout:"Sötét",blackoutTip:"Kioltja a fényt, a lámpa nem mozdul",
+artnetActive:"Art-Net vezérlés aktív (pl. QLC+). Amíg jön Art-Net jel, az ESP32 azt adja ki.",
+center:"Középre",fine:"Finom",dimmer:"Fényerő",colors:"Színek",saveScene:"＋ Mentés jelenetként",defaults:"Alap",allChannels:"Összes csatorna",
+fadeTime:"Áttűnés ideje",noScenes:"Még nincs jelenet. Az „Élő” fülön állítsd be a lámpát, majd nyomd meg a „Mentés jelenetként” gombot.",
+newShow:"＋ Új show",editShow:"Show szerkesztése",name:"Név",loop:"Ismétlés a végén (körbe megy)",addStep:"＋ Lépés",
+stepHelp:"Áttűnés = ennyi másodperc alatt úszik át az előzőből. Kitartás = utána ennyi ideig marad így.",
+save:"Mentés",cancel:"Mégse",del:"Törlés",language:"Nyelv",fixtures:"Lámpák",addFixture:"＋ Új lámpa (mini moving head, 13 cs.)",dupFixture:"＋ Másolat az utolsóról",
+fixtureHelp:"A kezdőcím az, amit a lámpa kijelzőjén beállítasz (pl. A001 = 1, A014 = 14). A típus határozza meg, mi jelenik meg az Élő fülön (pan/tilt pad, fényerő, színek). Az „áttűnik” kikapcsolva a csatorna ugrik, nem úszik (módok, lézer, strobo).",
+onStartup:"Induláskor",autoplay:"Automatikusan induló show (telefon nélkül is megy)",
+apSsid:"Saját hálózat neve (ESP32 hozzáférési pont)",apPass:"Saját hálózat jelszava (min. 8 karakter, üres = nyitott)",
+staSsid:"Otthoni WiFi neve (opcionális)",staPass:"Otthoni WiFi jelszava",host:"Név a hálózaton (→ http://NÉV.local)",
+artnetOn:"Art-Net fogadás bekapcsolva",universe:"Univerzum (QLC+-ban: Art-Net kimenet univerzuma, 0-tól számolva)",
+saveSettings:"Beállítások mentése",backup:"Biztonsági mentés",download:"Letöltés (.json)",restore:"Visszatöltés",system:"Rendszer",restart:"Újraindítás",factory:"Gyári visszaállítás",
+tabLive:"Élő",tabScenes:"Jelenetek",tabShows:"Show-k",tabSettings:"Beállítások",
+all:"Mind",fixture:"Lámpa",sameOthers:n=>` (+${n} másik lámpa ugyanígy)`,
+error:"Hiba: ",migrated:"Csatornakiosztás frissítve a gyári leírás szerint",
+sceneName:"Jelenet neve:",scene:"Jelenet",sceneSaved:"Jelenet elmentve",saved:"Mentve",sec:"mp",
+sceneMenu:n=>`„${n}”\n1 = átnevezés\n2 = felülírás a mostani beállítással\n3 = előrébb\n4 = hátrébb\n5 = törlés`,
+newName:"Új név:",confirmDel:n=>`Törlöd: ${n}?`,
+steps:"lépés",loops:"ismétlődik",noShows:"Még nincs show. Előbb ments el pár jelenetet, aztán itt fűzd össze őket.",
+needScene:"Előbb ments el legalább egy jelenetet",confirmDelShow:"Törlöd ezt a show-t?",
+stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
+playing:(n,i,c,s)=>`▶ ${n} – ${i}/${c}. lépés${s?": "+s:""}`,
+start:"Kezdőcím",channels:"csatorna",chOpen:"Csatornák ▲",chClosed:"Csatornák ▼",overlap:"⚠ A címtartomány átfed egy másik lámpáéval.",
+def:"Alap:",fades:"áttűnik",addCh:"＋ Csatorna",factoryMap:"Gyári alap (13 cs.)",none:"– nincs (alapértékek) –",
+staOk:(ip,h)=>`Otthoni WiFi: csatlakozva, IP: ${ip} (vagy http://${h}.local)`,staFail:"Otthoni WiFi: nem csatlakozott",
+confirmDelFx:n=>`Törlöd: ${n}? (A jelenetekben elmentett értékei elvesznek.)`,max32:"Legfeljebb 32 csatorna",channel:"Csatorna",
+confirmFactoryMap:"Visszaállítod a gyári 13 csatornás kiosztást?",max16:"Legfeljebb 16 lámpa",added:"Hozzáadva – ne felejtsd el menteni",
+pass8:"A jelszó legalább 8 karakter legyen",max512:"Összesen legfeljebb 512 csatorna lehet",
+restarting:"Mentve. Az ESP32 újraindul a WiFi miatt…",settingsSaved:"Beállítások elmentve",
+confirmImport:"Felülírod a mostani jeleneteket, show-kat és beállításokat?",restored:"Visszatöltve",badFile:"Hibás fájl",
+confirmRestart:"Újraindítod az ESP32-t?",restartingNow:"Újraindul…",confirmFactory:"MINDEN jelenet, show és beállítás törlődik. Biztos?",
+factoryDone:"Gyári állapot, újraindul…",noConn:"Nem érem el az ESP32-t",
+types:{pan:"Pan",panfine:"Pan finom",tilt:"Tilt",tiltfine:"Tilt finom",dimmer:"Fényerő",red:"Piros",green:"Zöld",blue:"Kék",white:"Fehér",amber:"Borostyán",uv:"UV",strobe:"Strobo",speed:"Sebesség",laser:"Lézer",function:"Funkció",color:"Színkerék",gobo:"Gobo",generic:"Egyéb"},
+colorNames:["Piros","Zöld","Kék","Fehér","Sárga","Narancs","Lila","Rózsaszín","Cián","Meleg","Mind","Ki"],
+defCh:["Pan (X)","Tilt (Y)","Mozgás sebesség","Fényerő","Stroboszkóp","Piros","Zöld","Kék","Fehér","Zöld lézer","Fénygyűrű effekt","Fénygyűrű sebesség","Makró / mód"]}};
+let lang=localStorage.lang||((navigator.language||"en").toLowerCase().startsWith("hu")?"hu":"en");
+function t(k,...a){const v=(I18N[lang]||I18N.en)[k]??I18N.en[k];return typeof v==="function"?v(...a):v}
+function applyI18n(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll("[data-i18n-title]").forEach(e=>e.title=t(e.dataset.i18nTitle));
+  document.querySelectorAll("#langSeg button").forEach(b=>b.classList.toggle("act",b.dataset.l===lang));
+}
+
+/* ---------- Fixture defaults ---------- */
+// Factory channel map of the 13-channel "super mini moving head" (from its manual): [type, default, fades]
+const DEF_MAP=[["pan",128,1],["tilt",128,1],["speed",128,0],["dimmer",0,1],["strobe",0,0],["red",0,1],["green",0,1],["blue",0,1],["white",0,1],["laser",0,0],["generic",0,0],["generic",128,0],["function",0,0]];
+function defCh(){return DEF_MAP.map((a,i)=>({name:t("defCh")[i],type:a[0],def:a[1],fade:!!a[2]}))}
+// Channel types of the old (pre-1.3), wrong default map – replaced automatically on load
+const OLD_TYPES="pan,panfine,tilt,tiltfine,speed,dimmer,strobe,red,green,blue,white,laser,function";
+// [r, g, b, w] per color button (names come from the translation)
+const COLORS=[[255,0,0,0],[0,255,0,0],[0,0,255,0],[0,0,0,255],[255,180,0,0],[255,70,0,0],[160,0,255,0],[255,0,120,0],[0,255,255,0],[255,120,40,120],[255,255,255,255],[0,0,0,0]];
+const OFF=11;
+const FADES=[0,0.5,1,2,5];
+
+let cfg=null,scenes=[],shows=[],vals=[],play=null,step=0,bo=false,art=false,info={};
+let ws=null,pending={},lastLocal=0,fadeSel=1,editShow=null,offs=[],sel=[0],openFx=-1;
+
+function toast(s){const e=$("toast");e.textContent=s;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),1800)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function calcOffs(){let o=0;offs=cfg.fixtures.map(f=>{const r=o;o+=f.channels.length;return r});return o}
+function total(){return cfg.fixtures.reduce((a,f)=>a+f.channels.length,0)}
+function gi(f,type){const k=cfg.fixtures[f]?cfg.fixtures[f].channels.findIndex(c=>c.type===type):-1;return k<0?-1:offs[f]+k}  // global value index
+function prim(){return sel.length?Math.min(...sel):0}
+function defVals(){return cfg.fixtures.flatMap(f=>f.channels.map(c=>c.def))}
+
+async function post(url,obj){
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:obj===undefined?"":JSON.stringify(obj)});
+  const j=await r.json().catch(()=>({ok:false}));
+  if(!j.ok){toast(t("error")+(j.err||r.status));throw new Error(j.err)}
+  return j;
+}
+async function load(){
+  const d=await (await fetch("/api/data")).json();
+  cfg=d.config;scenes=d.scenes;shows=d.shows;info=d;
+  if((cfg.ver||1)<2){   // fix the old default channel map
+    let ch=false;cfg.fixtures.forEach(f=>{if(f.channels.map(c=>c.type).join(",")===OLD_TYPES){f.channels=defCh();ch=true}});
+    cfg.ver=2;
+    try{await post("/api/config",cfg);if(ch)toast(t("migrated"))}catch(e){}
+  }
+  calcOffs();
+  try{sel=JSON.parse(localStorage.dmxSel||"[0]").filter(i=>i<cfg.fixtures.length)}catch(e){sel=[0]}
+  if(!sel.length)sel=[0];
+  const dv=defVals();vals=dv.map((x,i)=>vals[i]??x);
+  renderAll();
+}
+
+/* ---------- WebSocket ---------- */
+function connect(){
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>$("dot").classList.add("on");
+  ws.onclose=()=>{$("dot").classList.remove("on");setTimeout(connect,1500)};
+  ws.onerror=()=>ws.close();
+  ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.t!=="state")return;
+    const pChanged=m.play!==play||m.step!==step;
+    play=m.play;step=m.step??0;bo=m.bo;art=m.art;
+    if(Date.now()-lastLocal>500&&m.v.length===total()){vals=m.v;updLive()}
+    updStatus();
+    if(pChanged)renderShows();
+  };
+}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+function setG(i,v){if(i<0)return;vals[i]=v;pending[i]=v;lastLocal=Date.now()}
+setInterval(()=>{if(Object.keys(pending).length){send({c:"set",v:pending});pending={}}},40);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ws&&ws.readyState>1)connect()});
+
+/* ---------- Status ---------- */
+function updStatus(){
+  $("bo").classList.toggle("on",bo);
+  $("artB").classList.toggle("on",!!art);
+  const sh=shows.find(s=>s.id===play);
+  $("stopB").style.display=sh?"":"none";
+  $("playB").classList.toggle("on",!!sh);
+  if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t("playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
+}
+$("bo").onclick=()=>send({c:"blackout",on:!bo});
+$("stopB").onclick=()=>send({c:"stop"});
+
+/* ---------- Live ---------- */
+function anySel(type){return sel.some(f=>gi(f,type)>=0)}
+function renderLive(){
+  const multi=cfg.fixtures.length>1;
+  $("fxChips").style.display=multi?"":"none";
+  if(multi)$("fxChips").innerHTML=`<button data-all="1" class="${sel.length===cfg.fixtures.length?"on":""}">${t("all")}</button>`+cfg.fixtures.map((f,k)=>`<button data-f="${k}" class="${sel.includes(k)?"on":""}">${esc(f.name||t("fixture")+" "+(k+1))}</button>`).join("");
+  const p=prim();
+  $("xyCard").style.display=gi(p,"pan")>=0&&gi(p,"tilt")>=0?"":"none";
+  $("dimCard").style.display=anySel("dimmer")?"":"none";
+  $("colCard").style.display=["red","green","blue","white"].some(anySel)?"":"none";
+  $("colors").innerHTML=COLORS.map((c,k)=>`<button data-k="${k}" style="background:${k==OFF?"#333":`rgb(${Math.min(255,c[0]+c[3])},${Math.min(255,c[1]+c[3])},${Math.min(255,c[2]+c[3])})`};${k==OFF?"color:#fff":""}">${t("colorNames")[k]}</button>`).join("");
+  const f=cfg.fixtures[p];
+  $("sliders").innerHTML=`<p class="mut" style="margin:0">${esc(f.name)}${sel.length>1?t("sameOthers",sel.length-1):""}</p>`+
+    f.channels.map((c,i)=>`<div class="sl"><label>${i+1}. ${esc(c.name)} <i>DMX ${f.start+i}</i></label><output id="o${i}"></output><input type="range" min="0" max="255" data-i="${i}" id="s${i}"></div>`).join("");
+  updLive();
+}
+// global indexes in all selected fixtures that correspond to channel i of the primary fixture
+function mapTargets(i){
+  const p=prim(),c=cfg.fixtures[p].channels[i];
+  return sel.map(f=>{
+    const ch=cfg.fixtures[f].channels;
+    if(ch[i]&&ch[i].type===c.type)return offs[f]+i;
+    return c.type!=="generic"?gi(f,c.type):-1;
+  }).filter(x=>x>=0);
+}
+function ptOf(f){
+  const ip=gi(f,"pan"),it=gi(f,"tilt"),pf=gi(f,"panfine"),tf=gi(f,"tiltfine");
+  return [(vals[ip]*256+(pf>=0?vals[pf]:0))/65535,(vals[it]*256+(tf>=0?vals[tf]:0))/65535];
+}
+function updLive(){
+  if(!cfg)return;
+  const p=prim(),o=offs[p];
+  cfg.fixtures[p].channels.forEach((c,i)=>{const s=$("s"+i);if(!s)return;if(document.activeElement!==s)s.value=vals[o+i]??0;$("o"+i).textContent=vals[o+i]??0});
+  const d=sel.map(f=>gi(f,"dimmer")).find(x=>x>=0);if(d!==undefined&&!dragDim)$("dimS").value=vals[d]??0;
+  if(gi(p,"pan")>=0&&gi(p,"tilt")>=0&&!dragXY){const [a,b]=ptOf(p);placeDot(a,b)}
+}
+$("fxChips").addEventListener("click",e=>{
+  const d=e.target.dataset;
+  if(d.all)sel=sel.length===cfg.fixtures.length?[0]:cfg.fixtures.map((f,k)=>k);
+  else if(d.f!==undefined){const k=+d.f;sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k];if(!sel.length)sel=[k]}
+  else return;
+  localStorage.dmxSel=JSON.stringify(sel);renderLive();
+});
+$("sliders").addEventListener("input",e=>{const i=+e.target.dataset.i;if(isNaN(i))return;mapTargets(i).forEach(g=>setG(g,+e.target.value));$("o"+i).textContent=e.target.value;updLive()});
+let dragDim=false;
+$("dimS").addEventListener("input",e=>{dragDim=true;const v=+e.target.value;sel.forEach(f=>{
+  setG(gi(f,"dimmer"),v);
+  // if no color is set yet, start with white (or RGB) so the dimmer gives light right away
+  const cs=["red","green","blue","white"].map(x=>gi(f,x)).filter(i=>i>=0);
+  if(v>0&&cs.length&&cs.every(i=>!vals[i])){const w=gi(f,"white");if(w>=0)setG(w,255);else cs.forEach(i=>setG(i,255))}
+});updLive()});
+$("dimS").addEventListener("change",()=>dragDim=false);
+$("colors").addEventListener("click",e=>{
+  const k=e.target.dataset.k;if(k===undefined)return;const c=COLORS[k];
+  sel.forEach(f=>{
+    ["red","green","blue","white"].forEach((x,j)=>setG(gi(f,x),c[j]));
+    const d=gi(f,"dimmer");if(d>=0&&vals[d]===0&&k!=OFF)setG(d,255);
+  });
+  updLive();
+});
+
+/* XY pad */
+let dragXY=false,xyStart=null;
+function placeDot(p,q){$("xyd").style.left=(p*100)+"%";$("xyd").style.top=(q*100)+"%";$("xyl").textContent=`Pan ${Math.round(p*255)}  ·  Tilt ${Math.round(q*255)}`}
+function setPT(p,q){
+  p=Math.max(0,Math.min(1,p));q=Math.max(0,Math.min(1,q));
+  const P=Math.round(p*65535),T=Math.round(q*65535);
+  sel.forEach(f=>{
+    const ip=gi(f,"pan"),it=gi(f,"tilt");if(ip<0||it<0)return;
+    setG(ip,P>>8);setG(gi(f,"panfine"),P&255);setG(it,T>>8);setG(gi(f,"tiltfine"),T&255);
+  });
+  placeDot(p,q);
+  const o=offs[prim()];
+  cfg.fixtures[prim()].channels.forEach((c,i)=>{if(/^(pan|tilt)/.test(c.type)){const s=$("s"+i);if(s){s.value=vals[o+i];$("o"+i).textContent=vals[o+i]}}});
+}
+const xy=$("xy");
+xy.addEventListener("pointerdown",e=>{
+  dragXY=true;xy.setPointerCapture(e.pointerId);
+  const r=xy.getBoundingClientRect(),[p,q]=ptOf(prim());
+  xyStart={x:e.clientX,y:e.clientY,p,t:q,w:r.width,h:r.height,l:r.left,tp:r.top};
+  if(!$("fine").checked)setPT((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+});
+xy.addEventListener("pointermove",e=>{
+  if(!dragXY)return;const s=xyStart;
+  if($("fine").checked)setPT(s.p+(e.clientX-s.x)/s.w/8,s.t+(e.clientY-s.y)/s.h/8);   // fine mode: relative, 8x slower
+  else setPT((e.clientX-s.l)/s.w,(e.clientY-s.tp)/s.h);
+});
+["pointerup","pointercancel"].forEach(ev=>xy.addEventListener(ev,()=>{dragXY=false;lastLocal=Date.now()}));
+$("center").onclick=()=>setPT(.5,.5);
+$("defs").onclick=()=>{send({c:"defaults"});lastLocal=0};
+$("saveScene").onclick=async()=>{
+  const n=prompt(t("sceneName"),`${t("scene")} ${scenes.length+1}`);if(!n)return;
+  scenes.push({id:uid(),name:n,v:snapshot()});
+  await post("/api/scenes",scenes);renderScenes();toast(t("sceneSaved"));
+};
+function snapshot(){return cfg.fixtures.map((f,fi)=>f.channels.map((c,i)=>vals[offs[fi]+i]??0))}
+
+/* ---------- Scenes ---------- */
+function sceneColor(s){
+  for(let f=0;f<cfg.fixtures.length;f++){
+    const v=(s.v&&s.v[f])||[],ch=cfg.fixtures[f].channels;
+    const g=x=>{const i=ch.findIndex(c=>c.type===x);return i>=0?(v[i]||0):0};
+    if(["red","green","blue","white"].some(x=>ch.some(c=>c.type===x))){const w=g("white");return `rgb(${Math.min(255,g("red")+w)},${Math.min(255,g("green")+w)},${Math.min(255,g("blue")+w)})`}
+  }
+  return "#555";
+}
+function renderScenes(){
+  $("fadeSeg").innerHTML=FADES.map(f=>`<button data-f="${f}" class="${f==fadeSel?"act":""}">${f} ${t("sec")}</button>`).join("");
+  $("noScenes").style.display=scenes.length?"none":"";
+  $("sceneGrid").innerHTML=scenes.map((s,k)=>`<div class="tile" data-k="${k}"><span class="sw" style="background:${sceneColor(s)}"></span><span class="n">${esc(s.name)}</span><button class="more" data-m="${k}">⋯</button></div>`).join("");
+}
+$("fadeSeg").addEventListener("click",e=>{if(e.target.dataset.f!==undefined){fadeSel=+e.target.dataset.f;renderScenes()}});
+$("sceneGrid").addEventListener("click",async e=>{
+  const mm=e.target.dataset.m;
+  if(mm!==undefined){
+    const m=+mm,s=scenes[m];
+    const a=prompt(t("sceneMenu",s.name));
+    if(a==="1"){const n=prompt(t("newName"),s.name);if(n)s.name=n}
+    else if(a==="2"){s.v=snapshot()}
+    else if(a==="3"&&m>0){scenes.splice(m-1,0,scenes.splice(m,1)[0])}
+    else if(a==="4"&&m<scenes.length-1){scenes.splice(m+1,0,scenes.splice(m,1)[0])}
+    else if(a==="5"){if(!confirm(t("confirmDel",s.name)))return;scenes.splice(m,1)}
+    else return;
+    await post("/api/scenes",scenes);renderScenes();renderShows();toast(t("saved"));return;
+  }
+  const el=e.target.closest(".tile");if(!el)return;
+  const s=scenes[el.dataset.k];
+  send({c:"scene",id:s.id,fade:Math.round(fadeSel*1000)});lastLocal=0;
+  document.querySelectorAll("#sceneGrid .tile").forEach(x=>x.classList.toggle("on",x===el));
+});
+
+/* ---------- Shows ---------- */
+function showDur(sh){return sh.steps.reduce((a,s)=>a+s.fade+s.hold,0)/1000}
+function renderShows(){
+  $("showList").innerHTML=shows.length?shows.map((s,k)=>`<div class="card ${play===s.id?"playing":""}"><div class="row">
+    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${showDur(s).toFixed(1)} ${t("sec")}${s.loop?" · "+t("loops"):""}</div></div>
+    ${play===s.id?`<button class="b p" data-stop="1">■</button>`:`<button class="b p" data-play="${k}">▶</button>`}
+    <button class="b" data-ed="${k}">✎</button></div></div>`).join(""):`<p class="mut">${t("noShows")}</p>`;
+  updStatus();
+}
+$("showList").addEventListener("click",e=>{
+  const d=e.target.dataset;
+  if(d.play!==undefined)send({c:"play",id:shows[d.play].id});
+  else if(d.stop)send({c:"stop"});
+  else if(d.ed!==undefined)openEd(+d.ed);
+});
+$("newShow").onclick=()=>{
+  if(!scenes.length)return toast(t("needScene"));
+  openEd(-1);
+};
+function openEd(k){
+  editShow=k<0?{id:uid(),name:`Show ${shows.length+1}`,loop:true,steps:scenes.slice(0,4).map(s=>({scene:s.id,fade:1000,hold:2000})),_new:true}:JSON.parse(JSON.stringify(shows[k]));
+  $("seName").value=editShow.name;$("seLoop").checked=editShow.loop;
+  $("showEd").style.display="";$("showList").style.display="none";$("newShow").style.display="none";
+  $("seDel")?.remove();
+  if(!editShow._new){const b=document.createElement("button");b.className="b d";b.id="seDel";b.textContent=t("del");$("seCancel").after(b);b.onclick=async()=>{if(!confirm(t("confirmDelShow")))return;shows=shows.filter(s=>s.id!==editShow.id);if(cfg.autoplay===editShow.id){cfg.autoplay="";await post("/api/config",cfg)}await post("/api/shows",shows);closeEd()}}
+  renderSteps();window.scrollTo(0,0);
+}
+function closeEd(){$("showEd").style.display="none";$("showList").style.display="";$("newShow").style.display="";editShow=null;renderShows();renderSettings()}
+function renderSteps(){
+  const opts=scenes.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  $("seSteps").innerHTML=editShow.steps.map((st,k)=>`<div class="st" data-k="${k}">
+    <div><small>${t("stepScene",k+1)}</small><select data-f="scene">${opts}</select></div>
+    <div><small>${t("fade")}</small><input type="number" step="0.1" min="0" data-f="fade" value="${st.fade/1000}"></div>
+    <div><small>${t("hold")}</small><input type="number" step="0.1" min="0" data-f="hold" value="${st.hold/1000}"></div>
+    <div class="ctl"><button class="b s" data-a="up">↑</button><button class="b s" data-a="dn">↓</button><button class="b s" data-a="dup">⧉</button><button class="b s d" data-a="del">✕</button></div></div>`).join("");
+  document.querySelectorAll("#seSteps .st").forEach(el=>el.querySelector("select").value=editShow.steps[el.dataset.k].scene);
+}
+$("seSteps").addEventListener("change",e=>{
+  const k=e.target.closest(".st").dataset.k,f=e.target.dataset.f,st=editShow.steps[k];
+  if(f==="scene")st.scene=e.target.value;else st[f]=Math.max(0,Math.round(parseFloat(e.target.value||0)*1000));
+});
+$("seSteps").addEventListener("click",e=>{
+  const a=e.target.dataset.a;if(!a)return;const k=+e.target.closest(".st").dataset.k,s=editShow.steps;
+  if(a==="up"&&k>0)s.splice(k-1,0,s.splice(k,1)[0]);
+  if(a==="dn"&&k<s.length-1)s.splice(k+1,0,s.splice(k,1)[0]);
+  if(a==="dup")s.splice(k+1,0,{...s[k]});
+  if(a==="del")s.splice(k,1);
+  renderSteps();
+});
+$("seAdd").onclick=()=>{const last=editShow.steps[editShow.steps.length-1];editShow.steps.push({scene:scenes[0].id,fade:last?last.fade:1000,hold:last?last.hold:2000});renderSteps()};
+$("seCancel").onclick=closeEd;
+$("seSave").onclick=async()=>{
+  editShow.name=$("seName").value||"Show";editShow.loop=$("seLoop").checked;
+  if(!editShow.steps.length)return toast(t("needStep"));
+  const isNew=editShow._new;delete editShow._new;
+  if(isNew)shows.push(editShow);else shows[shows.findIndex(s=>s.id===editShow.id)]=editShow;
+  await post("/api/shows",shows);toast(t("showSaved"));closeEd();
+};
+
+/* ---------- Settings ---------- */
+function fxEnd(f){return f.start+f.channels.length-1}
+function overlaps(k){const f=cfg.fixtures[k];return cfg.fixtures.some((g,j)=>j!==k&&f.start<=fxEnd(g)&&g.start<=fxEnd(f))}
+function renderSettings(){
+  const TYPES=t("types");
+  $("fxList").innerHTML=cfg.fixtures.map((f,k)=>`<div class="fxc" data-x="${k}">
+    <div style="display:grid;grid-template-columns:1fr 84px;gap:8px"><label class="f" style="margin:0"><span class="mut">${t("name")}</span><input type="text" data-g="name" value="${esc(f.name)}"></label>
+      <label class="f" style="margin:0"><span class="mut">${t("start")}</span><input type="number" data-g="start" min="1" max="512" value="${f.start}"></label></div>
+    <div class="row mut" style="margin-top:6px"><span class="grow">DMX ${f.start}–${fxEnd(f)} · ${f.channels.length} ${t("channels")}</span>
+      <button class="b s" data-ed="${k}">${openFx===k?t("chOpen"):t("chClosed")}</button>${cfg.fixtures.length>1?`<button class="b s d" data-delf="${k}">✕</button>`:""}</div>
+    ${overlaps(k)?`<div class="warn">${t("overlap")}</div>`:""}
+    ${openFx===k?`<div class="chs">${f.channels.map((c,i)=>`<div class="chr" data-i="${i}"><b class="mut">${i+1}.</b><input type="text" data-f="name" value="${esc(c.name)}">
+      <select data-f="type">${Object.entries(TYPES).map(([x,v])=>`<option value="${x}" ${x===c.type?"selected":""}>${v}</option>`).join("")}</select>
+      <div class="chr2">${t("def")} <input type="number" min="0" max="255" data-f="def" value="${c.def}"><label class="row" style="gap:4px"><input type="checkbox" data-f="fade" ${c.fade?"checked":""}>${t("fades")}</label><span class="grow"></span><button class="b s d" data-del="${i}">✕</button></div></div>`).join("")}
+      <div class="row"><button class="b s" data-chadd="${k}">${t("addCh")}</button><button class="b s" data-chdef="${k}">${t("factoryMap")}</button></div></div>`:""}
+  </div>`).join("");
+  $("cAuto").innerHTML=`<option value="">${t("none")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===cfg.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
+  $("cApS").value=cfg.apSsid;$("cApP").value=cfg.apPass;$("cStS").value=cfg.staSsid;$("cStP").value=cfg.staPass;$("cHost").value=cfg.host;
+  $("cArt").checked=cfg.artnet;$("cUni").value=cfg.artnetUni;
+  $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");
+  $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;
+}
+$("langSeg").addEventListener("click",e=>{const l=e.target.dataset.l;if(!l)return;lang=l;localStorage.lang=l;applyI18n();if(cfg)renderAll()});
+$("fxList").addEventListener("change",e=>{
+  const x=e.target.closest(".fxc");if(!x)return;const f=cfg.fixtures[x.dataset.x];
+  const g=e.target.dataset.g;
+  if(g==="name")f.name=e.target.value;
+  else if(g==="start"){f.start=Math.max(1,Math.min(512,+e.target.value||1));renderSettings();return}
+  const r=e.target.closest(".chr");if(!r)return;const c=f.channels[r.dataset.i],k=e.target.dataset.f;
+  if(k==="fade")c.fade=e.target.checked;else if(k==="def")c.def=Math.max(0,Math.min(255,+e.target.value||0));else c[k]=e.target.value;
+});
+$("fxList").addEventListener("click",e=>{
+  const d=e.target.dataset,x=e.target.closest(".fxc");if(!x)return;const f=cfg.fixtures[x.dataset.x];
+  if(d.ed!==undefined){openFx=openFx===+d.ed?-1:+d.ed}
+  else if(d.delf!==undefined){if(!confirm(t("confirmDelFx",f.name)))return;cfg.fixtures.splice(+d.delf,1);openFx=-1}
+  else if(d.del!==undefined){if(f.channels.length<=1)return;f.channels.splice(+d.del,1)}
+  else if(d.chadd!==undefined){if(f.channels.length>=32)return toast(t("max32"));f.channels.push({name:`${t("channel")} ${f.channels.length+1}`,type:"generic",def:0,fade:true})}
+  else if(d.chdef!==undefined){if(!confirm(t("confirmFactoryMap")))return;f.channels=defCh()}
+  else return;
+  renderSettings();
+});
+function nextAddr(){return cfg.fixtures.reduce((a,f)=>Math.max(a,fxEnd(f)+1),1)}
+$("fxAdd").onclick=()=>{if(cfg.fixtures.length>=16)return toast(t("max16"));cfg.fixtures.push({name:`${t("fixture")} ${cfg.fixtures.length+1}`,start:nextAddr(),channels:defCh()});renderSettings();toast(t("added"))};
+$("fxDup").onclick=()=>{if(cfg.fixtures.length>=16)return toast(t("max16"));const l=cfg.fixtures[cfg.fixtures.length-1];cfg.fixtures.push({name:`${t("fixture")} ${cfg.fixtures.length+1}`,start:nextAddr(),channels:JSON.parse(JSON.stringify(l.channels))});renderSettings();toast(t("added"))};
+$("cSave").onclick=async()=>{
+  cfg.autoplay=$("cAuto").value;
+  cfg.apSsid=$("cApS").value.trim()||"BeamPad";cfg.apPass=$("cApP").value;
+  if(cfg.apPass&&cfg.apPass.length<8)return toast(t("pass8"));
+  cfg.staSsid=$("cStS").value.trim();cfg.staPass=$("cStP").value;cfg.host=$("cHost").value.trim()||"beampad";
+  cfg.artnet=$("cArt").checked;cfg.artnetUni=Math.max(0,+$("cUni").value||0);
+  if(total()>512)return toast(t("max512"));
+  const j=await post("/api/config",cfg);
+  calcOffs();vals=defVals();lastLocal=0;
+  sel=sel.filter(i=>i<cfg.fixtures.length);if(!sel.length)sel=[0];
+  renderAll();
+  toast(j.restart?t("restarting"):t("settingsSaved"));
+};
+$("exp").onclick=()=>{
+  const blob=new Blob([JSON.stringify({config:cfg,scenes,shows},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`beampad-${new Date().toISOString().slice(0,10)}.json`;a.click();
+};
+$("impB").onclick=()=>$("imp").click();
+$("imp").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());
+    if(!confirm(t("confirmImport")))return;
+    if(d.config)await post("/api/config",d.config);
+    if(d.scenes)await post("/api/scenes",d.scenes);
+    if(d.shows)await post("/api/shows",d.shows);
+    toast(t("restored"));setTimeout(load,1500);
+  }catch(x){toast(t("badFile"))}
+  e.target.value="";
+};
+$("rst").onclick=async()=>{if(confirm(t("confirmRestart"))){await post("/api/restart");toast(t("restartingNow"))}};
+$("fac").onclick=async()=>{if(confirm(t("confirmFactory"))){await post("/api/factory");toast(t("factoryDone"))}};
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x===b));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="t-"+b.dataset.t));
+  if(b.dataset.t==="set")renderSettings();
+  window.scrollTo(0,0);
+});
+function renderAll(){renderLive();renderScenes();renderShows();renderSettings();updStatus()}
+
+applyI18n();
+load().then(connect).catch(()=>{toast(t("noConn"));setTimeout(()=>location.reload(),3000)});
+</script>
+</body>
+</html>
