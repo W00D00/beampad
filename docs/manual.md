@@ -1,0 +1,182 @@
+# BeamPad user manual
+
+🇭🇺 Magyarul: [manual.hu.md](manual.hu.md)
+
+Version: 1.14.0. Wiring and installation are in the [README](../README.md).
+
+**Contents**
+
+1. [First steps](#1-first-steps)
+2. [Live control](#2-live-control)
+3. [Pads](#3-pads)
+4. [Effects](#4-effects)
+5. [Palettes](#5-palettes)
+6. [Groups](#6-groups)
+7. [Fans](#7-fans)
+8. [Scenes](#8-scenes)
+9. [Shows and the GO button](#9-shows-and-the-go-button)
+10. [What happens on power-up](#10-what-happens-on-power-up)
+11. [Multiple fixtures](#11-multiple-fixtures)
+12. [Fixture types](#12-fixture-types)
+13. [Backup](#13-backup)
+14. [ESP32 status](#14-esp32-status)
+15. [Using QLC+](#15-using-qlc)
+16. [Troubleshooting](#16-troubleshooting)
+17. [Safety](#17-safety)
+
+## 1. First steps
+
+1. Plug in the ESP32 and switch on the fixture. Set the fixture to **d512** mode and address A001.
+2. On the phone: *Settings → WiFi → BeamPad*. The default password is **beampad123**. If the phone says there is no internet, stay connected.
+3. Open **http://192.168.4.1** in the browser.
+4. iPhone: Share → **Add to Home Screen**. From then on it opens like an app.
+5. Change the password under *Settings → WiFi*, otherwise anyone who knows the default one can control the lights.
+
+The dot in the top left corner is green while the phone is connected to the ESP32. There are six tabs at the bottom: *Live, Pads, Effects, Scenes, Shows, Settings*.
+
+## 2. Live control
+
+<img src="img/en-live.jpg" width="250" alt="Live control"> <img src="img/en-colors.jpg" width="250" alt="Live control">
+
+Everything on the **Live** tab goes to the fixture at once.
+
+- **Pad:** drag your finger and the head follows. With *Fine* on it moves slower and more precisely. *Center* moves it to the middle.
+- **Dimmer and colors:** a color button changes the color at once. Use the sliders to mix your own.
+- **Laser:** tap for on, tap again for off. *Off* and *Blackout* turn the laser off too.
+- **Blackout** (top): turns the light off without moving the head. Tap again to bring it back.
+- **Stop** (top): stops the show and the effects, the light stays as it is.
+- **Save as scene:** keeps the current look.
+
+## 3. Pads
+
+<img src="img/en-pads.jpg" width="250" alt="Pads">
+
+The *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement or a color effect. You can also set its name, color and, for effects, the size and speed. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
+
+- *Stays on*: the first tap turns the pad on, the second one turns it off. For a scene or a show “off” means that the light (the laser too) goes out and the effects stop, while the head stays where it is. Lit pads show what is on.
+- *While held* (dashed border): works only while your finger is on it, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
+- A saved position or color stays until you choose something else; a second tap does not turn it off.
+- A movement and a color effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
+- Held pads can flash quickly. Flashing light can trigger seizures in people with photosensitive epilepsy.
+
+## 4. Effects
+
+<img src="img/en-effects.jpg" width="250" alt="Effects">
+
+The *Effects* tab has everything that runs by itself.
+
+- *Movement* moves the head around the spot set on the Live tab's pad, so dragging the pad moves the whole shape. Speed is set in beats per round. The circle and the figure 8 are smoothest when the pad is centered and the lamp points straight up (or down). The circle then goes around once and comes back the same way, because the pan range is limited. For correct shapes, enter the fixture's pan and tilt range in *Settings → Fixtures* (450° and 180° for the default fixture).
+- *Random* moves the head to a new random spot around the point on the pad every time the set number of beats has passed, then rests there until the next one. *Size* sets how far it may go. With several fixtures, each one goes its own way.
+- *Color effects*: *Rainbow* cycles through the hues. *Chase* runs the light along several fixtures; on a single RGB fixture it steps through six colors. *Pulse* fades in and out and is brightest on the beat. They leave the laser alone. Picking a color button ends the rainbow.
+- *Tempo*: tap the button at least 4 times to the music (40–240 BPM). The last tempo is remembered after power-off.
+- *Master dimmer* scales the light of all fixtures (the laser too), *Master speed* scales effects, fades and shows (10–200%). Both return to 100% after power-off, unless *On startup* is set to *Last state*.
+- Effects run on the fixtures selected when you tapped the effect button. *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
+- The *Stop* button stops the show and the effects. Fast pulsing can trigger seizures in people with photosensitive epilepsy.
+
+## 5. Palettes
+
+A scene stores everything, a palette only a part of it. On the *Live* tab, **＋ Position** under the pad saves where the selected fixtures point, and **＋ Color** under the color buttons saves the current color.
+
+- Tap a palette to set it on the selected fixtures. Everything else stays as it is, a running circle too.
+- A position is stored separately for each fixture; a color works on any fixture.
+- If a palette is in use (highlighted) when you save a scene, the scene follows it. When the lamp moves to another place, set the new spot on the pad, tap **⋯** and then **Update** next to the position: every scene made with it now goes to the new spot. Scenes saved earlier, or without a palette, do not change.
+- Under **⋯** you can also rename or delete palettes. Scenes keep their look when a palette is deleted.
+- Up to 64 palettes; they are part of the backup file.
+
+## 6. Groups
+
+Select two or more fixtures at the top of the Live tab, then tap **＋ Group**. The group appears next to *All*; tapping it selects exactly those fixtures, on the Effects tab and in the pad editor too. Under **⋯** you can change, rename or delete groups (up to 20).
+
+## 7. Fans
+
+Fans appear on the Live tab when at least two suitable fixtures are selected. The order of the fixture list decides who is on which side.
+
+- *Fan sideways* and *Fan up and down* turn the heads evenly away from the spot on the pad; the number is the angle of the outermost ones. Dragging the pad moves the whole fan, and an effect started on top runs around each head's own direction. The other end of the slider mirrors the fan. If the lamps point straight up, only *Fan up and down* is visible, because pan then just spins the beam.
+- *Color fan* runs from one color to another across the fixtures: pick a ready-made one, or set the two ends and tap **Apply**.
+- Scenes keep both kinds of fan, saved positions keep the position fan.
+
+When you delete a fixture and save the settings, the scenes, palettes, pads and groups of the other fixtures are renumbered automatically.
+
+## 8. Scenes
+
+<img src="img/en-scenes.jpg" width="250" alt="Scenes">
+
+A scene is a complete look: position, color and brightness of every fixture, and the running effects.
+
+- **Save:** set up the light on the *Live* tab, then tap **Save as scene**.
+- **Recall:** tap it on the *Scenes* tab. At the top you can set how many seconds the fade takes (0–5).
+- Under **⋯** you can rename, overwrite, move or delete it.
+
+## 9. Shows and the GO button
+
+<img src="img/en-show-editor.jpg" width="250" alt="Shows and the GO button"> <img src="img/en-go.jpg" width="250" alt="Shows and the GO button">
+
+A show plays scenes one after another. It runs without a phone, too.
+
+1. *Shows → New show*. Set its name and whether it starts over at the end.
+2. Pick a scene for every step. *Fade* is how many seconds it takes to blend in, *Hold* is how long it stays afterwards.
+3. Save, then ▶.
+
+**Stepping by hand** (for a play, for example): a step with **Waits for GO** ticked stays until you press GO. *Every step waits for the GO button* sets all of them at once. You can mix the two kinds of steps.
+
+While the show runs, a big **GO** button and a **Back** button appear on every tab:
+
+- Under GO you can see which scene comes next.
+- The button is green while the show waits for you. It is gray while a timed step runs; GO then jumps ahead early.
+- An accidental double tap counts as one (within 0.3 seconds).
+- GO after the last step ends the show and the light stays as it is. A looping show starts over.
+- If you change something on the *Live* tab or start a scene meanwhile, the show stops, and starts from the beginning next time.
+
+## 10. What happens on power-up
+
+<img src="img/en-startup.jpg" width="250" alt="What happens on power-up">
+
+*Settings → On startup*, then **Save settings**. There are three choices:
+
+- **None:** starts with the default values.
+- **Last state:** goes on where it was when switched off: position, color, brightness, effects, master dimmer and master speed. If *Blackout* was on, it starts dark. A stepped show continues at the same step, a timed show starts from the beginning.
+- **A show:** starts by itself, without a phone.
+
+The last state is saved 3 seconds after a change, so a more recent change can be lost.
+
+**Laser:** after *Last state* the laser does not come on by itself, not even if the continued show uses it: it stays dark until someone taps or drags something in the app. If you choose a particular show for startup, that show does use the laser if its scenes have it.
+
+## 11. Multiple fixtures
+
+<img src="img/en-fixtures.jpg" width="250" alt="Multiple fixtures">
+
+*Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+
+## 12. Fixture types
+
+The list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
+
+## 13. Backup
+
+*Settings → Download* saves all scenes, shows, palettes, pads, groups and settings into one file. *Restore* loads it back. It is a good idea before a bigger update.
+
+## 14. ESP32 status
+
+Near the bottom of *Settings*, refreshed every few seconds. The temperature is measured inside the chip, so it is higher than what you feel on the board; with the WiFi on, 40–60 °C is usual. It turns yellow from 70 °C and red from 85 °C. On the classic ESP32 the reading is only a rough guide, the ESP32-S3 has a proper sensor. *Last start* tells why the ESP32 last started: “low voltage” means a weak charger or cable.
+
+## 15. Using QLC+
+
+Enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
+
+## 16. Troubleshooting
+
+| Symptom | What to check |
+|---------|---------------|
+| No BeamPad WiFi | Is the board powered? Does the Serial Monitor show the “AP:” line? |
+| UI works but the fixture does not react | On EN/RXD/TXD modules GPIO17 must go to **RXD**; swap A and B; does the fixture's DMX address match the start address; is the fixture in DMX mode (d512, not auto/sound) |
+| The ESP32 is hot | Check *Settings → ESP32 status*. Above 85 °C take it out of its closed box or give it more air |
+| It restarts by itself | See *Last start* in *Settings → ESP32 status*; “low voltage” means a weak charger or USB cable |
+| Fixture flickers | 120 Ω terminator at the end of the chain; use proper DMX or microphone cable |
+| Wrong channel moves | Fix the channel map in Settings |
+| Forgotten WiFi password | Re-upload with *Tools → Erase All Flash Before Sketch Upload: Enabled*; this wipes everything and restores the default beampad123 |
+
+## 17. Safety
+
+- **Never look into the beam**, least of all the laser, and do not point it at people or animals.
+- Fast flashing can trigger seizures in people with photosensitive epilepsy.
+- BeamPad is not a safety device. If something goes wrong, unplug the fixture.

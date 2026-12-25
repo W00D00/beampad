@@ -13,10 +13,11 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - Shows: scenes chained together with per-step fade and hold times, looping
 - **Palettes**: save just a position or just a color and mix them freely; scenes made with a palette follow it when you change it
 - **Pads**: big colored buttons for your favorite scenes, shows, effects and palettes; each one stays on, or works only while you hold it
-- Movement effects (circle, figure 8, wave, sweep) and color effects (rainbow, chase, pulse) with adjustable size and speed; they can be saved in scenes
+- Movement effects (circle, figure 8, wave, sweep, random) and color effects (rainbow, chase, pulse) with adjustable size and speed; they can be saved in scenes
 - Master dimmer and master speed for everything at once
 - Tap tempo: tap to the music and the effects follow the beat
-- Autoplay: a chosen show starts on power-up
+- **Stepped scene list**: show steps run by time, or wait for a big GO button (for a play, for example)
+- On power-up: a chosen show, or the **last state**, after a power cut too
 - Laser button among the colors, shown for fixtures with a channel of type “Laser”: tap for on, tap again for off. It is independent of the colors, but “Off” and Blackout also turn the laser off. Never look into the beam.
 - Blackout (turns the light off without moving the head) and Stop buttons
 - Art-Net input: QLC+ can still control the fixtures over WiFi
@@ -207,46 +208,9 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
    - change the BeamPad network password.
 5. **Live** tab: set up the light, then tap **“Save as scene”**.
 6. **Shows** tab → **New show** → pick scenes, fade and hold times → Save → ▶
-7. To start a show automatically on power-up: *Settings → On startup*.
+7. To start a show automatically on power-up, or to go on with the last state: *Settings → On startup*.
 
-**ESP32 status:** near the bottom of *Settings*, refreshed every few seconds. The temperature is measured inside the chip, so it is higher than what you feel on the board; with the WiFi on, 40–60 °C is usual. It turns yellow from 70 °C and red from 85 °C. On the classic ESP32 the reading is only a rough guide, the ESP32-S3 has a proper sensor. *Last start* tells why the ESP32 last started: “low voltage” means a weak charger or cable.
-
-**Multiple fixtures:** *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
-
-**Groups:** select two or more fixtures at the top of the Live tab, then tap **＋ Group**. The group appears next to *All*; tapping it selects exactly those fixtures, on the Effects tab and in the pad editor too. Under **⋯** you can change, rename or delete groups (up to 20).
-
-**Fans** appear on the Live tab when at least two suitable fixtures are selected. The order of the fixture list decides who is on which side.
-- *Fan sideways* and *Fan up and down* turn the heads evenly away from the spot on the pad; the number is the angle of the outermost ones. Dragging the pad moves the whole fan, and an effect started on top runs around each head's own direction. The other end of the slider mirrors the fan. If the lamps point straight up, only *Fan up and down* is visible, because pan then just spins the beam.
-- *Color fan* runs from one color to another across the fixtures: pick a ready-made one, or set the two ends and tap **Apply**.
-- Scenes keep both kinds of fan, saved positions keep the position fan.
-
-When you delete a fixture and save the settings, the scenes, palettes, pads and groups of the other fixtures are renumbered automatically.
-
-**Fixture types:** the list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
-
-**Effects:** the *Effects* tab has everything that runs by itself.
-- *Movement* moves the head around the spot set on the Live tab's pad, so dragging the pad moves the whole shape. Speed is set in beats per round. The circle and the figure 8 are smoothest when the pad is centered and the lamp points straight up (or down). The circle then goes around once and comes back the same way, because the pan range is limited. For correct shapes, enter the fixture's pan and tilt range in *Settings → Fixtures* (450° and 180° for the default fixture).
-- *Color effects*: *Rainbow* cycles through the hues. *Chase* runs the light along several fixtures; on a single RGB fixture it steps through six colors. *Pulse* fades in and out and is brightest on the beat. They leave the laser alone. Picking a color button ends the rainbow.
-- *Tempo*: tap the button at least 4 times to the music (40–240 BPM). The last tempo is remembered after power-off.
-- *Master dimmer* scales the light of all fixtures (the laser too), *Master speed* scales effects, fades and shows (10–200%). Both return to 100% after power-off.
-- Effects run on the fixtures selected when you tapped the effect button. *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
-- The *Stop* button stops the show and the effects. Fast pulsing can trigger seizures in people with photosensitive epilepsy.
-
-**Palettes:** a scene stores everything, a palette only a part of it. On the *Live* tab, **＋ Position** under the pad saves where the selected fixtures point, and **＋ Color** under the color buttons saves the current color.
-- Tap a palette to set it on the selected fixtures. Everything else stays as it is, a running circle too.
-- A position is stored separately for each fixture; a color works on any fixture.
-- If a palette is in use (highlighted) when you save a scene, the scene follows it. When the lamp moves to another place, set the new spot on the pad, tap **⋯** and then **Update** next to the position: every scene made with it now goes to the new spot. Scenes saved earlier, or without a palette, do not change.
-- Under **⋯** you can also rename or delete palettes. Scenes keep their look when a palette is deleted.
-- Up to 64 palettes; they are part of the backup file.
-
-**Pads:** the *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement or a color effect. You can also set its name, color and, for effects, the size and speed. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
-- *Stays on*: the first tap turns the pad on, the second one turns it off. For a scene or a show “off” means that the light (the laser too) goes out and the effects stop, while the head stays where it is. Lit pads show what is on.
-- *While held* (dashed border): works only while your finger is on it, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
-- A saved position or color stays until you choose something else; a second tap does not turn it off.
-- A movement and a color effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
-- Held pads can flash quickly. Flashing light can trigger seizures in people with photosensitive epilepsy.
-
-**Using QLC+:** enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
+**Every feature in detail, with pictures: [user manual](docs/manual.md).**
 
 ---
 
@@ -267,6 +231,7 @@ When you delete a fixture and save the settings, the scenes, palettes, pads and 
 ## Files
 
 - `beampad/main.cpp` – the firmware
+- `docs/` – user manual in English and Hungarian
 - `beampad/index_html.h` – the web UI, generated from `web/index.html`
 - `web/index.html` – web UI source (English and Hungarian). After editing run `python3 tools/embed.py` to regenerate `index_html.h`.
 - `wiring.svg` / `wiring.hu.svg` – wiring diagram (English / Hungarian)

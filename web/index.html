@@ -138,6 +138,12 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
 .stl span{color:var(--mut);flex:none}.stl b{font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0}
 #stBox.old{opacity:.45}
 .warn{color:#ffb84d;font-size:13px}
+input:disabled{opacity:.4}
+.cue{display:none;gap:8px;margin:10px 0}.cue.on{display:flex}
+.cue button{border:0;border-radius:14px;min-height:76px;color:#fff;font:inherit;font-weight:700;background:var(--card2);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.cue button:disabled{opacity:.4}
+#cueBk{flex:none;width:92px}#cueGo{flex:1;min-width:0;padding:6px 10px}#cueGo.wait{background:#1f9d4d}
+#cueGo b,#cueGo span{display:block;pointer-events:none}#cueGo b{font-size:26px}#cueGo span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .playing{background:linear-gradient(90deg,#7c5cff33,#7c5cff11)}
 </style>
 </head>
@@ -150,6 +156,7 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
 <main>
   <div class="banner" id="artB" data-i18n="artnetActive"></div>
   <div class="banner" id="playB"></div>
+  <div class="cue" id="cueB"><button id="cueBk" data-i18n="cueBack"></button><button id="cueGo"><b>GO</b><span id="cueNx"></span></button></div>
   <div class="banner info" id="fxB"></div>
 
   <!-- LIVE -->
@@ -219,10 +226,10 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
     <div class="chips" id="fxChips2"></div>
     <div class="card" id="mvCard">
       <h2 data-i18n="moves"></h2>
-      <div class="fxb" id="mvBtns"></div>
+      <div class="fxb c3" id="mvBtns"></div>
       <div class="sub"><span data-i18n="size"></span><b id="mvO"></b></div>
       <input type="range" min="5" max="100" id="mvS">
-      <div class="sub"><span data-i18n="mvBeats"></span><b id="mvT"></b></div>
+      <div class="sub"><span id="mvBL"></span><b id="mvT"></b></div>
       <div class="seg" id="mvBeats"></div>
       <label class="row" id="mvSpL" style="margin-top:12px"><input type="checkbox" id="mvSp"> <span data-i18n="spread"></span></label>
       <p class="mut" style="margin:10px 0 0" data-i18n="mvHelp"></p>
@@ -253,6 +260,7 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
       <h2 data-i18n="editShow"></h2>
       <div class="f"><span data-i18n="name"></span><input type="text" id="seName"></div>
       <label class="row f"><input type="checkbox" id="seLoop"> <span data-i18n="loop"></span></label>
+      <label class="row f"><input type="checkbox" id="seGo"> <span data-i18n="goAll"></span></label>
       <div class="steps" id="seSteps"></div>
       <div class="row"><button class="b" id="seAdd" data-i18n="addStep"></button></div>
       <p class="mut" data-i18n="stepHelp"></p>
@@ -275,6 +283,7 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
     <div class="card">
       <h2 data-i18n="onStartup"></h2>
       <div class="f"><span data-i18n="autoplay"></span><select id="cAuto"></select></div>
+      <p class="mut" style="margin:0" data-i18n="lastHelp"></p>
     </div>
     <div class="card">
       <h2>WiFi</h2>
@@ -355,10 +364,10 @@ artnetActive:"Art-Net control active (e.g. QLC+). While Art-Net data arrives, th
 center:"Center",fine:"Fine",dimmer:"Dimmer",colors:"Colors",saveScene:"＋ Save as scene",defaults:"Defaults",allChannels:"All channels",
 fadeTime:"Fade time",noScenes:"No scenes yet. Set up the light on the Live tab, then tap “Save as scene”.",
 newShow:"＋ New show",editShow:"Edit show",name:"Name",loop:"Loop at the end",addStep:"＋ Step",
-stepHelp:"Fade = seconds to blend in from the previous step. Hold = seconds to stay like this afterwards.",
+stepHelp:"Fade = seconds to blend in from the previous step. Hold = seconds to stay like this afterwards. A step that waits for GO stays until you press the big GO button, which appears while the show runs.",
 save:"Save",cancel:"Cancel",del:"Delete",language:"Language",fixtures:"Fixtures",addFixture:"＋ New fixture",dupFixture:"＋ Copy of the last one",
 fixtureHelp:"The start address is what you set on the fixture's display (e.g. A001 = 1, A014 = 14). The type decides what appears on the Live tab (pan/tilt pad, dimmer, colors). With “fade” off the channel jumps instead of fading (modes, laser, strobe). Once a channel map is right, “Save as type” keeps it, so you can pick it for the next fixture.",
-onStartup:"On startup",autoplay:"Show to start automatically (runs without a phone)",
+onStartup:"On startup",autoplay:"What to start with (works without a phone)",lastState:"Last state",lastHelp:"The last state is saved 3 seconds after a change. The laser stays off after power-up until you touch a control.",
 apSsid:"Own network name (ESP32 access point)",apPass:"Own network password (min. 8 characters, empty = open)",
 staSsid:"Home WiFi name (optional)",staPass:"Home WiFi password",host:"Network name (→ http://NAME.local)",
 artnetOn:"Receive Art-Net",universe:"Universe (in QLC+: the Art-Net output universe, counted from 0)",
@@ -372,7 +381,7 @@ stResetN:{power:"powered on",software:"restart or update",crash:"program error",
 stUp:(d,h,m)=>d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m} min`,restart:"Restart",factory:"Factory reset",
 tabFx:"Effects",master:"Master",masterDim:"Master dimmer",masterSpeed:"Master speed",masterHelp:"They act on everything at once: all fixtures, and the speed of effects, fades and shows.",
 tempo:"Tempo",tapHere:"Tap to the beat",tapHelp:"Tap at least 4 times to the music. The effects follow this tempo.",
-moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep"],size:"Size",mvBeats:"Beats per round",spread:"Fixtures one after another",
+moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep","Random"],size:"Size",mvBeats:"Beats per round",mvBeatsR:"New spot after this many beats",spread:"Fixtures one after another",
 panDeg:"Pan range (°)",tiltDeg:"Tilt range (°)",
 mvHelp:"The middle of the movement is the spot set on the Live tab's pad. The circle and the figure 8 are smoothest with the pad centered. Tap the active button again to stop.",
 colorFx:"Color effects",colorFxNames:["Rainbow","Chase","Pulse"],cxBeats:["Beats per round","Beats per step","Beats per pulse"],
@@ -396,7 +405,7 @@ sceneMenu:n=>`“${n}”\n1 = rename\n2 = overwrite with current settings\n3 = m
 newName:"New name:",confirmDel:n=>`Delete ${n}?`,
 steps:"steps",loops:"loops",noShows:"No shows yet. Save a few scenes first, then chain them here.",
 needScene:"Save at least one scene first",confirmDelShow:"Delete this show?",
-stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",needStep:"Add at least one step",showSaved:"Show saved",
+stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",goStep:"Waits for GO",goAll:"Every step waits for the GO button",goSteps:"with GO button",cueBack:"◀ Back",cueNext:n=>`Next: ${n}`,cueEnd:"End of the show",needStep:"Add at least one step",showSaved:"Show saved",
 playing:(n,i,c,s)=>`▶ ${n} – step ${i}/${c}${s?": "+s:""}`,
 start:"Start address",channels:"channels",chOpen:"Channels ▲",chClosed:"Channels ▼",overlap:"⚠ Address range overlaps another fixture.",
 def:"Default:",fades:"fade",addCh:"＋ Channel",loadType:"Change type",saveType:"Save as type",none:"– none (default values) –",
@@ -430,10 +439,10 @@ artnetActive:"Art-Net vezérlés aktív (pl. QLC+). Amíg jön Art-Net jel, az E
 center:"Középre",fine:"Finom",dimmer:"Fényerő",colors:"Színek",saveScene:"＋ Mentés jelenetként",defaults:"Alap",allChannels:"Összes csatorna",
 fadeTime:"Áttűnés ideje",noScenes:"Még nincs jelenet. Az „Élő” fülön állítsd be a lámpát, majd nyomd meg a „Mentés jelenetként” gombot.",
 newShow:"＋ Új show",editShow:"Show szerkesztése",name:"Név",loop:"Ismétlés a végén (körbe megy)",addStep:"＋ Lépés",
-stepHelp:"Áttűnés = ennyi másodperc alatt úszik át az előzőből. Kitartás = utána ennyi ideig marad így.",
+stepHelp:"Áttűnés = ennyi másodperc alatt úszik át az előzőből. Kitartás = utána ennyi ideig marad így. A GO gombra váró lépés addig marad, amíg meg nem nyomod a nagy GO gombot, ami a show futásakor jelenik meg.",
 save:"Mentés",cancel:"Mégse",del:"Törlés",language:"Nyelv",fixtures:"Lámpák",addFixture:"＋ Új lámpa",dupFixture:"＋ Másolat az utolsóról",
 fixtureHelp:"A kezdőcím az, amit a lámpa kijelzőjén beállítasz (pl. A001 = 1, A014 = 14). A típus határozza meg, mi jelenik meg az Élő fülön (pan/tilt pad, fényerő, színek). Az „áttűnik” kikapcsolva a csatorna ugrik, nem úszik (módok, lézer, strobo). Ha egy lámpa kiosztása jó, a „Mentés típusként” gombbal elteheted, és a következő lámpánál a listából választhatod.",
-onStartup:"Induláskor",autoplay:"Automatikusan induló show (telefon nélkül is megy)",
+onStartup:"Induláskor",autoplay:"Mivel induljon (telefon nélkül is megy)",lastState:"Utolsó állapot",lastHelp:"Az utolsó állapot 3 másodperccel a változás után mentődik el. A lézer bekapcsolás után addig nem világít, amíg a kezelőfelülethez nem nyúlsz.",
 apSsid:"Saját hálózat neve (ESP32 hozzáférési pont)",apPass:"Saját hálózat jelszava (min. 8 karakter, üres = nyitott)",
 staSsid:"Otthoni WiFi neve (opcionális)",staPass:"Otthoni WiFi jelszava",host:"Név a hálózaton (→ http://NÉV.local)",
 artnetOn:"Art-Net fogadás bekapcsolva",universe:"Univerzum (QLC+-ban: Art-Net kimenet univerzuma, 0-tól számolva)",
@@ -447,7 +456,7 @@ stResetN:{power:"bekapcsolás",software:"újraindítás vagy frissítés",crash:
 stUp:(d,h,m)=>d?`${d} nap ${h} ó`:h?`${h} ó ${m} p`:`${m} perc`,restart:"Újraindítás",factory:"Gyári visszaállítás",
 tabFx:"Effektek",master:"Fő szabályzók",masterDim:"Fő fényerő",masterSpeed:"Fő sebesség",masterHelp:"Mindenre egyszerre hatnak: az összes lámpára, illetve az effektek, az áttűnések és a show-k sebességére.",
 tempo:"Tempó",tapHere:"Koppints a zene ütemére",tapHelp:"Koppints legalább 4-szer a zenére. Az effektek ezt a tempót követik.",
-moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás"],size:"Méret",mvBeats:"Egy kör ennyi ütés",spread:"A lámpák egymás után mozogjanak",
+moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás","Véletlen"],size:"Méret",mvBeats:"Egy kör ennyi ütés",mvBeatsR:"Ennyi ütésenként új hely",spread:"A lámpák egymás után mozogjanak",
 panDeg:"Pan tartomány (°)",tiltDeg:"Tilt tartomány (°)",
 mvHelp:"A mozgás közepe az a pont, amit az Élő fül padján beállítasz. A kör és a nyolcas akkor a legsimább, ha a pad középen áll. Az aktív gombra újra koppintva leáll.",
 colorFx:"Színeffektek",colorFxNames:["Szivárvány","Futófény","Pulzálás"],cxBeats:["Egy kör ennyi ütés","Egy lépés ennyi ütés","Egy pulzálás ennyi ütés"],
@@ -471,7 +480,7 @@ sceneMenu:n=>`„${n}”\n1 = átnevezés\n2 = felülírás a mostani beállít�
 newName:"Új név:",confirmDel:n=>`Törlöd: ${n}?`,
 steps:"lépés",loops:"ismétlődik",noShows:"Még nincs show. Előbb ments el pár jelenetet, aztán itt fűzd össze őket.",
 needScene:"Előbb ments el legalább egy jelenetet",confirmDelShow:"Törlöd ezt a show-t?",
-stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
+stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",goStep:"GO gombra vár",goAll:"Minden lépés a GO gombra várjon",goSteps:"GO gombbal",cueBack:"◀ Vissza",cueNext:n=>`Következik: ${n}`,cueEnd:"A show vége",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
 playing:(n,i,c,s)=>`▶ ${n} – ${i}/${c}. lépés${s?": "+s:""}`,
 start:"Kezdőcím",channels:"csatorna",chOpen:"Csatornák ▲",chClosed:"Csatornák ▼",overlap:"⚠ A címtartomány átfed egy másik lámpáéval.",
 def:"Alap:",fades:"áttűnik",addCh:"＋ Csatorna",loadType:"Típus cseréje",saveType:"Mentés típusként",none:"– nincs (alapértékek) –",
@@ -629,7 +638,16 @@ function updStatus(){
   $("fxB").classList.toggle("on",act.length>0);$("fxB").textContent=t("fxOn",act.join(" · "));
   $("playB").classList.toggle("on",!!sh);
   if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t("playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
+  const cue=!!sh&&hasGo(sh);$("cueB").classList.toggle("on",cue);
+  if(cue){
+    const n=sh.steps[step+1]||(sh.loop?sh.steps[0]:null),sc=n&&scenes.find(x=>x.id===n.scene);
+    $("cueNx").textContent=n?t("cueNext",sc?sc.name:t("padLost")):t("cueEnd");$("cueBk").disabled=!step;
+    $("cueGo").classList.toggle("wait",!!(sh.steps[step]||{}).go);   // green: waits for the button; otherwise it goes on by itself, too
+  }
 }
+function hasGo(sh){return sh.steps.some(s=>s.go)}
+$("cueGo").onclick=()=>send({c:"go"});
+$("cueBk").onclick=()=>send({c:"back"});
 $("bo").onclick=()=>send({c:"blackout",on:!bo});
 $("stopB").onclick=()=>{send({c:"stop"});fxLocal=0};
 
@@ -916,7 +934,7 @@ function unlinkPal(s,p){
 }
 
 /* ---------- Effects, master, tempo (state lives in the firmware; keys as in its readFx) ---------- */
-const MV_PATH=["M22 4a11 11 0 1 0 .1 0","M22 15C12 0 4 6 4 15s8 15 18 0 18-9 18 0-8 15-18 0","M3 15q4.8-20 9.5 0t9.5 0 9.5 0 9.5 0","M5 15h34M11 9l-6 6 6 6M33 9l6 6-6 6"];
+const MV_PATH=["M22 4a11 11 0 1 0 .1 0","M22 15C12 0 4 6 4 15s8 15 18 0 18-9 18 0-8 15-18 0","M3 15q4.8-20 9.5 0t9.5 0 9.5 0 9.5 0","M5 15h34M11 9l-6 6 6 6M33 9l6 6-6 6","M5 23L15 6L22 24L31 11L39 20M5 23h.1M15 6h.1M22 24h.1M31 11h.1M39 20h.1"];
 const CX_BG=["linear-gradient(90deg,#f33,#fd0,#3d5,#0cf,#55f,#e3e)","linear-gradient(90deg,#fff 25%,#444 25% 50%,#fff 50% 75%,#444 75%)","radial-gradient(circle,#fff,#444 75%)"];
 const MV_BEATS=[32,16,8,4,2],CX_BEATS=[16,8,4,2,1];
 function toMask(a){return a.reduce((m,f)=>m|1<<f,0)}
@@ -926,6 +944,7 @@ function lightSel(){return sel.filter(f=>["dimmer","red","green","blue","white",
 // fixtures the color effect type k (1 = rainbow, 2 = chase, 3 = pulse) can run on; the chase needs several fixtures or RGB
 function cxSel(k){const a=lightSel();return k===1?a.filter(hasRgb):k===2&&a.length===1?a.filter(hasRgb):a}
 function setFx(o){for(const k in o)Object.assign(fx[k],o[k]);fxLocal=Date.now();send({c:"fx",fx:o});renderFx();updStatus()}
+function mvBeatsL(k){return t(k===5?"mvBeatsR":"mvBeats")}
 function secs(b){return (b*60/bpm*100/mspd).toFixed(1)+" "+t("sec")}
 function renderFx(){
   if(!cfg)return;
@@ -940,7 +959,7 @@ function renderFx(){
   $("cxBtns").innerHTML=CX_BG.map((b,k)=>cxSel(k+1).length?`<button data-k="${k+1}" class="${on(fx.c.t===k+1,fx.c.f)?"on":""}"><i style="background:${b}"></i>${t("colorFxNames")[k]}</button>`:"").join("");
   const seg=(a,b)=>a.map(x=>`<button data-b="${x}" class="${x===b?"act":""}">${x}</button>`).join("");
   $("mvBeats").innerHTML=seg(MV_BEATS,fx.m.b);$("cxBeats").innerHTML=seg(CX_BEATS,fx.c.b);
-  $("mvT").textContent=secs(fx.m.b);$("cxT").textContent=secs(fx.c.b);$("cxL").textContent=t("cxBeats")[(fx.c.t||1)-1];
+  $("mvBL").textContent=mvBeatsL(fx.m.t);$("mvT").textContent=secs(fx.m.b);$("cxT").textContent=secs(fx.c.b);$("cxL").textContent=t("cxBeats")[(fx.c.t||1)-1];
   $("mvSpL").style.display=mvSel().length>1&&fx.m.t!==3?"":"none";$("mvSp").checked=fx.m.o;
 }
 // Color effects need some light: raise a zero dimmer, and start from white if no color is set. Not during a show, as it would stop it.
@@ -1122,7 +1141,7 @@ function renderPd(){
   show("pdModeF",pd.k!=="show");$("pdMode").innerHTML=seg([0,1],pd.hold?1:0,k=>t("padModes")[k]);$("pdModeH").textContent=t(pd.k==="pal"?"padPalHelp":"padModeHelp")[pd.hold?1:0];
   show("pdFadeF",(pd.k==="scene"||pd.k==="pal")&&!pd.hold);$("pdFade").innerHTML=seg(FADES,pd.fade/1000,f=>f+" "+t("sec"));
   show("pdSizeF",mv);if(mv){$("pdSize").value=x.s;$("pdSizeO").textContent=x.s+"%"}
-  show("pdBeatsF",isFx);if(isFx){$("pdBeatsL").textContent=mv?t("mvBeats"):t("cxBeats")[x.t-1];$("pdBeats").innerHTML=seg(mv?MV_BEATS:CX_BEATS,x.b)}
+  show("pdBeatsF",isFx);if(isFx){$("pdBeatsL").textContent=mv?mvBeatsL(x.t):t("cxBeats")[x.t-1];$("pdBeats").innerHTML=seg(mv?MV_BEATS:CX_BEATS,x.b)}
   show("pdFixF",fixt.length>1);
   $("pdFix").innerHTML=`<button data-f="-1" class="${x.f?"":"on"}">${t("all")}</button>`+groups.filter(g=>fixt.some(f=>g.f>>f&1)).map(g=>{const m=toMask(fixt.filter(f=>g.f>>f&1));return `<button data-m="${m}" class="g ${x.f===m?"on":""}">${esc(g.name)}</button>`}).join("")+fixt.map(f=>`<button data-f="${f}" class="${x.f>>f&1?"on":""}">${esc(cfg.fixtures[f].name||t("fixture")+" "+(f+1))}</button>`).join("");
   show("pdSpF",mv&&x.t!==3&&fixt.length>1);$("pdSp").checked=!!x.o;
@@ -1156,7 +1175,7 @@ $("pdSheet").addEventListener("click",e=>{if(e.target===$("pdSheet"))closePad()}
 function showDur(sh){return sh.steps.reduce((a,s)=>a+s.fade+s.hold,0)/1000}
 function renderShows(){
   $("showList").innerHTML=shows.length?shows.map((s,k)=>`<div class="card ${play===s.id?"playing":""}"><div class="row">
-    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${showDur(s).toFixed(1)} ${t("sec")}${s.loop?" · "+t("loops"):""}</div></div>
+    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${hasGo(s)?t("goSteps"):showDur(s).toFixed(1)+" "+t("sec")}${s.loop?" · "+t("loops"):""}</div></div>
     ${play===s.id?`<button class="b p" data-stop="1">■</button>`:`<button class="b p" data-play="${k}">▶</button>`}
     <button class="b" data-ed="${k}">✎</button></div></div>`).join(""):`<p class="mut">${t("noShows")}</p>`;
   updStatus();
@@ -1185,13 +1204,15 @@ function renderSteps(){
   $("seSteps").innerHTML=editShow.steps.map((st,k)=>`<div class="st" data-k="${k}">
     <div><small>${t("stepScene",k+1)}</small><select data-f="scene">${opts}</select></div>
     <div><small>${t("fade")}</small><input type="number" step="0.1" min="0" data-f="fade" value="${st.fade/1000}"></div>
-    <div><small>${t("hold")}</small><input type="number" step="0.1" min="0" data-f="hold" value="${st.hold/1000}"></div>
-    <div class="ctl"><button class="b s" data-a="up">↑</button><button class="b s" data-a="dn">↓</button><button class="b s" data-a="dup">⧉</button><button class="b s d" data-a="del">✕</button></div></div>`).join("");
+    <div><small>${t("hold")}</small><input type="number" step="0.1" min="0" data-f="hold" value="${st.hold/1000}" ${st.go?"disabled":""}></div>
+    <div class="ctl"><label class="row grow" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" data-f="go" ${st.go?"checked":""}> ${t("goStep")}</label><button class="b s" data-a="up">↑</button><button class="b s" data-a="dn">↓</button><button class="b s" data-a="dup">⧉</button><button class="b s d" data-a="del">✕</button></div></div>`).join("");
   document.querySelectorAll("#seSteps .st").forEach(el=>el.querySelector("select").value=editShow.steps[el.dataset.k].scene);
+  $("seGo").checked=editShow.steps.length>0&&editShow.steps.every(s=>s.go);
 }
+$("seGo").onchange=e=>{editShow.steps.forEach(s=>s.go=e.target.checked);renderSteps()};
 $("seSteps").addEventListener("change",e=>{
   const k=e.target.closest(".st").dataset.k,f=e.target.dataset.f,st=editShow.steps[k];
-  if(f==="scene")st.scene=e.target.value;else st[f]=Math.max(0,Math.round(parseFloat(e.target.value||0)*1000));
+  if(f==="scene")st.scene=e.target.value;else if(f==="go"){st.go=e.target.checked;renderSteps()}else st[f]=Math.max(0,Math.round(parseFloat(e.target.value||0)*1000));
 });
 $("seSteps").addEventListener("click",e=>{
   const a=e.target.dataset.a;if(!a)return;const k=+e.target.closest(".st").dataset.k,s=editShow.steps;
@@ -1201,7 +1222,7 @@ $("seSteps").addEventListener("click",e=>{
   if(a==="del")s.splice(k,1);
   renderSteps();
 });
-$("seAdd").onclick=()=>{if(!scenes.length)return toast(t("needScene"));const last=editShow.steps[editShow.steps.length-1];editShow.steps.push({scene:scenes[0].id,fade:last?last.fade:1000,hold:last?last.hold:2000});renderSteps()};
+$("seAdd").onclick=()=>{if(!scenes.length)return toast(t("needScene"));const last=editShow.steps[editShow.steps.length-1];editShow.steps.push({scene:scenes[0].id,fade:last?last.fade:1000,hold:last?last.hold:2000,go:!!(last&&last.go)});renderSteps()};
 $("seCancel").onclick=closeEd;
 $("seSave").onclick=async()=>{
   const {_new,...sh}=editShow;sh.name=$("seName").value||"Show";sh.loop=$("seLoop").checked;
@@ -1228,7 +1249,7 @@ function renderSettings(){
       <div class="chr2">${t("def")} <input type="number" min="0" max="255" data-f="def" value="${c.def}"><label class="row" style="gap:4px"><input type="checkbox" data-f="fade" ${c.fade?"checked":""}>${t("fades")}</label><span class="grow"></span><button class="b s d" data-del="${i}">✕</button></div></div>`).join("")}
       <div class="row"><button class="b s" data-chadd="${k}">${t("addCh")}</button><button class="b s" data-chtype="${k}">${t("loadType")}</button><button class="b s" data-tysave="${k}">${t("saveType")}</button></div></div>`:""}
   </div>`).join("");
-  $("cAuto").innerHTML=`<option value="">${t("none")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===ed.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
+  $("cAuto").innerHTML=`<option value="">${t("none")}</option><option value="@last" ${ed.autoplay==="@last"?"selected":""}>${t("lastState")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===ed.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
   $("cApS").value=ed.apSsid;$("cApP").value=ed.apPass;$("cStS").value=ed.staSsid;$("cStP").value=ed.staPass;$("cHost").value=ed.host;
   $("cArt").checked=ed.artnet;$("cUni").value=ed.artnetUni;
   $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");

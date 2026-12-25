@@ -3,7 +3,8 @@
 // - DMX output on UART2 (TX = GPIO17) through a 3.3 V RS485 module (MAX3485)
 // - WiFi: own access point (AP) + optionally joins the home WiFi as well
 // - Web UI (index_html.h), WebSocket for live control
-// - Scenes and shows stored in flash (LittleFS), playback without a phone, autoplay on boot
+// - Scenes and shows stored in flash (LittleFS), playback without a phone; show steps run by time or wait for the GO button
+// - On power-up: the defaults, a chosen show, or the last state
 // - Movement and color effects on top of the live values, scenes and shows, timed by a tap tempo
 // - Palettes: saved positions and colors; scenes made with one follow it when it changes
 // - Pads: big buttons that start a scene, a show, an effect or a palette; they latch, or work only while held down
@@ -44,7 +45,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.13.0"
+#define FW_VERSION "1.14.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -53,7 +54,7 @@ struct Channel { String name; String type; uint8_t def; bool fade; };
 struct Fixture { String name; uint16_t start; std::vector<Channel> ch; uint16_t off; uint16_t panDeg, tiltDeg; };   // panDeg/tiltDeg: full range of movement
 
 // Effects. "beats" = length of one cycle in beats, "mask" = bit k set: runs on fixture k
-enum MoveType  : uint8_t { MV_OFF, MV_CIRCLE, MV_EIGHT, MV_WAVE, MV_SWEEP, MV_COUNT };
+enum MoveType  : uint8_t { MV_OFF, MV_CIRCLE, MV_EIGHT, MV_WAVE, MV_SWEEP, MV_RANDOM, MV_COUNT };
 enum ColorType : uint8_t { CO_OFF, CO_RAINBOW, CO_CHASE, CO_PULSE, CO_COUNT };
 struct MoveFx  { uint8_t type = MV_OFF; uint8_t size = 30; uint8_t beats = 8; uint16_t mask = 0; bool spread = false; };
 struct ColorFx { uint8_t type = CO_OFF; uint8_t beats = 4; uint16_t mask = 0; };
@@ -71,7 +72,7 @@ struct Scene   {
   std::vector<String> posPal, colPal;   // per fixture: the palettes it was made with ("" = none); they override v
   bool hasFx = false; Fx fx;   // scenes saved before 1.9 have no effects stored: they leave the running ones alone
 };
-struct Step    { String sceneId; uint32_t fade; uint32_t hold; };
+struct Step    { String sceneId; uint32_t fade; uint32_t hold; bool go; };   // go: waits for the GO button instead of the hold time
 struct Show    { String id; String name; bool loop; std::vector<Step> steps; };
 
 enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR, PAD_PALETTE };
@@ -84,10 +85,11 @@ struct Pad     {
   Fx fx;                       // effect: only the movement or the color half is used; mask 0 = every fixture that can do it
 };
 
+#define LAST_STATE "@last"
 struct Config {
   std::vector<Fixture> fx;
   uint16_t total = 0;          // total channel count (length of the flat val[] array)
-  String autoplay;
+  String autoplay;             // show to start on power-up, or LAST_STATE
   bool artnet = false;
   uint16_t artnetUni = 0;
   String apSsid = "BeamPad";
@@ -129,7 +131,9 @@ uint32_t bpmSaveAt = 0;        // when to write the changed tempo to flash (0 = 
 uint32_t engMs = 0;            // engine clock: like millis(), but runs at masterSpeed
 double beatPos = 0;            // beats since boot; whole numbers are "on the beat"
 double movePhase = 0;          // 0..2 (two rounds, as the circle turns back after each); kept separately so that changing the speed does not make the head jump
+uint32_t moveRound = 1;         // whole rounds of movePhase so far; 0 = no spots chosen yet
 struct Off { float x, y; };
+struct Roam { uint32_t round; Off from, to; } roam[MAXFIX];   // random movement: the two spots (-1..1 around the center) of this round
 Off mvNow[MAXFIX], mvFrom[MAXFIX];   // pan/tilt offset now / when the movement effect was last changed
 uint32_t mvChanged[MAXFIX];
 bool mvPolar[MAXFIX];          // circle/eight is drawn around the pan axis
@@ -139,6 +143,7 @@ bool mvNeg[MAXFIX];            // the center is on the negative side of the tilt
 int playIdx = -1;              // running show (-1 = none)
 int stepIdx = 0;
 bool inHold = false;
+bool laserLock = false;        // after a restart with the last state: no laser until someone uses the controls
 uint32_t phaseStart = 0;
 
 enum PalPart : uint8_t { PP_NONE, PP_POS, PP_COL };
@@ -155,6 +160,7 @@ uint8_t dmxOut[513];           // [0] = start code, [1..512] = channels
 uint8_t artBuf[512];
 volatile uint32_t artLast = 0;
 volatile bool stateDirty = true;
+bool lastDirty = true;         // something may have changed since the last look at the state to keep
 volatile bool needRestart = false;
 volatile uint32_t restartAt = 0;
 float chipTemp = NAN, chipTempMax = NAN;   // °C inside the chip: now / highest since the start (NAN = no reading)
@@ -319,7 +325,7 @@ bool parseShows(const String &s, std::vector<Show> &out) {
     for (JsonObject st : o["steps"].as<JsonArray>()) {
       sh.steps.push_back({ String((const char *)(st["scene"] | "")),
                            (uint32_t)constrain((long)(st["fade"] | 1000L), 0L, 3600000L),
-                           (uint32_t)constrain((long)(st["hold"] | 2000L), 0L, 3600000L) });
+                           (uint32_t)constrain((long)(st["hold"] | 2000L), 0L, 3600000L), (bool)(st["go"] | false) });
     }
     if (sh.id.length()) out.push_back(sh);
   }
@@ -564,13 +570,34 @@ void beginStep() {
   stateDirty = true;
 }
 
-void playShow(int idx) {
+void playShow(int idx, int step = 0) {
   if (idx < 0 || idx >= (int)shows.size() || shows[idx].steps.empty()) return;
   playIdx = idx;
-  stepIdx = 0;
+  stepIdx = step >= 0 && step < (int)shows[idx].steps.size() ? step : 0;
   curScene = "";
   beginStep();
 }
+
+void nextStep() {
+  Show &sh = shows[playIdx];
+  if (++stepIdx >= (int)sh.steps.size()) {
+    if (!sh.loop) { stopShow(); stateDirty = true; return; }
+    stepIdx = 0;
+  }
+  beginStep();
+}
+
+// GO and Back buttons. A second press within 0.3 s is taken for an accidental double tap.
+void cueStep(bool back) {
+  static uint32_t last = 0;
+  if (playIdx < 0 || (last && millis() - last < 300) || (back && !stepIdx)) return;
+  last = millis();
+  if (!back) return nextStep();
+  stepIdx--;
+  beginStep();
+}
+
+bool hasGo(const Show &sh) { for (auto &st : sh.steps) if (st.go) return true; return false; }
 
 // Advances the engine clock, the beat and the effects by the real time since the last call
 void clockTick() {
@@ -581,7 +608,9 @@ void clockTick() {
   last = real;
   double beats = dt * bpm / 60000.0;
   beatPos += beats;
+  double was = floor(movePhase);
   movePhase += beats / fx.m.beats;
+  moveRound += (uint32_t)(floor(movePhase) - was);
   movePhase -= 2 * floor(movePhase / 2);
   rest += dt;
   uint32_t whole = (uint32_t)rest;
@@ -600,16 +629,9 @@ void engineTick() {
     stateDirty = true;
   }
   if (playIdx >= 0) {
-    Show &sh = shows[playIdx];
-    Step &st = sh.steps[stepIdx];
+    Step &st = shows[playIdx].steps[stepIdx];
     if (!inHold && now - phaseStart >= st.fade) { inHold = true; phaseStart = now; }
-    else if (inHold && now - phaseStart >= st.hold) {
-      stepIdx++;
-      if (stepIdx >= (int)sh.steps.size()) {
-        if (sh.loop) stepIdx = 0; else { stopShow(); stateDirty = true; return; }
-      }
-      beginStep();
-    }
+    else if (inHold && !st.go && now - phaseStart >= st.hold) nextStep();
   }
 }
 
@@ -789,6 +811,26 @@ Off moveOffset(size_t k, float x, float y, int n, int cnt) {
   float a = p * 2 * (float)M_PI, size = fx.m.size / 100.0f;
 
   float c = (y - 0.5f) * T;                    // angle between the beam and the pan axis
+  if (fx.m.type == MV_RANDOM) {                // a new random spot in every round, each fixture has its own
+    float q = movePhase - floor(movePhase) + (fx.m.spread && cnt > 1 ? (float)n / cnt : 0);
+    uint32_t round = moveRound + (uint32_t)q;
+    Roam &w = roam[k];
+    if (w.round != round) {
+      w.round = round;
+      w.from = w.to;
+      auto rnd = [] { return esp_random() / 2147483648.0f - 1; };
+      for (int i = 0; i < 30; i++) {           // not too close to the last one, so that every move can be seen
+        w.to = { rnd(), rnd() };
+        if (hypotf(w.to.x - w.from.x, w.to.y - w.from.y) > 0.7f) break;
+      }
+    }
+    // Moves for 3/4 of the round, but at most 6 beats, because slow moves look jerky; then it rests there
+    float g = min(1.0f, (q - floorf(q)) / min(0.75f, 6.0f / fx.m.beats));
+    g = g * g * (3 - 2 * g);
+    float mp = min(size * 90 * DEG / P, 0.5f), mt = min(size * 60 * DEG / T, 0.5f);
+    return { constrain(x, mp, 1 - mp) - x + mp * (w.from.x + (w.to.x - w.from.x) * g),
+             constrain(y, mt, 1 - mt) - y + mt * (w.from.y + (w.to.y - w.from.y) * g) };
+  }
   if (mvNeg[k] ? c > 3 * DEG : c < -3 * DEG) { // center dragged over to the other side: glide there
     mvNeg[k] = !mvNeg[k];
     mvGlide(k);
@@ -924,7 +966,7 @@ void buildFrame() {
     for (auto &f : cfg.fx)
       for (size_t i = 0; i < f.ch.size(); i++) {
         int a = f.start + i;            // 1-based DMX address
-        if (a >= 1 && a <= 512) frame[a] = (blackout && chLight[f.off + i]) ? 0 : out[f.off + i];
+        if (a >= 1 && a <= 512) frame[a] = (blackout && chLight[f.off + i]) || (laserLock && chKind[f.off + i] == K_LASER) ? 0 : out[f.off + i];
       }
     unlock();
   }
@@ -1009,6 +1051,74 @@ String stateJson() {
   return s;
 }
 
+// ---------------------------------------------------------------- Last state, to go on with after a power cut
+String lastJson() {                       // call with mtx held
+  JsonDocument d;
+  bool timed = playIdx >= 0 && !hasGo(shows[playIdx]);   // changes by itself all the time: only keep which show it is, to spare the flash
+  if (playIdx >= 0) { d["play"] = shows[playIdx].id; if (!timed) d["step"] = stepIdx; }
+  else {
+    JsonArray v = d["v"].to<JsonArray>();
+    for (size_t i = 0; i < cfg.total; i++) v.add(fading ? fadeTo[i] : val[i]);
+    d["cs"] = curScene;
+    JsonArray pr = d["pr"].to<JsonArray>();
+    for (size_t k = 0; k < cfg.fx.size(); k++) { JsonArray q = pr.add<JsonArray>(); q.add(posRef[k]); q.add(colRef[k]); }
+  }
+  if (!timed) writeFx(d["fx"].to<JsonObject>(), fxBase);
+  d["md"] = masterDim;
+  d["ms"] = masterSpeed;
+  d["bo"] = blackout;
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+void restoreLast() {
+  JsonDocument d;
+  if (deserializeJson(d, readFile("/last.json", "")) || !d.is<JsonObject>()) return;
+  laserLock = true;
+  masterDim = constrain((int)(d["md"] | 100), 0, 100);
+  masterSpeed = constrain((int)(d["ms"] | 100), 10, 200);
+  blackout = d["bo"] | false;
+  JsonArrayConst v = d["v"], pr = d["pr"];
+  if (d["play"].is<const char *>()) {
+    playShow(findShow(d["play"] | ""), d["step"] | 0);
+    if (playIdx < 0) return;                // the show is gone
+    if (fading) startFade(fadeTo, 0);
+  } else if (v.size() == cfg.total) {       // else the fixtures were changed: the values would go to the wrong channels
+    static uint8_t t[MAXV];
+    for (size_t i = 0; i < cfg.total; i++) t[i] = chKind[i] == K_LASER ? 0 : constrain((int)(v[i] | 0), 0, 255);
+    startFade(t, 0);
+    curScene = d["cs"] | "";
+    for (size_t k = 0; k < cfg.fx.size(); k++) {
+      posRef[k] = pr[k][0] | "";
+      colRef[k] = pr[k][1] | "";
+    }
+  } else return;
+  if (d["fx"].is<JsonObject>()) { Fx n; readFx(d["fx"], n); setFx(n); }
+}
+
+// Called from loop(). Saves 3 s after the last change, and only if something is different, to spare the flash.
+void keepLast(uint32_t now) {
+  static uint32_t look = 0, since = 0;
+  static bool pending = false;
+  static String seen, saved;
+  if (now - look < 500) return;
+  look = now;
+  if (lastDirty) {
+    lastDirty = false;
+    String s;
+    lock();
+    bool on = cfg.autoplay == LAST_STATE;
+    if (on) s = lastJson();
+    unlock();
+    if (!on) { pending = false; seen = ""; return; }
+    if (s != seen) { seen = s; since = now; pending = true; }
+  }
+  if (!pending || now - since < 3000) return;
+  pending = false;
+  if (seen != saved && writeFile("/last.json", seen)) saved = seen;
+}
+
 uint32_t fadeOf(JsonVariantConst v) { return constrain((long)(v | 0L), 0L, 3600000L); }
 
 void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len) {
@@ -1016,6 +1126,7 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   if (deserializeJson(d, data, len)) return;
   String c = d["c"] | "";
   lock();
+  if (c != "state") laserLock = false;
   if (c == "set") {                         // {"c":"set","v":{"5":255,"7":10}}
     stopShow();                             // a running fade goes on for all the other channels
     curScene = "";
@@ -1044,6 +1155,8 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     if (si >= 0) { stopShow(); startScene(si, fadeOf(d["fade"])); curScene = scenes[si].id; }
   } else if (c == "play") {
     playShow(findShow(d["id"] | ""));
+  } else if (c == "go" || c == "back") {    // steps the running show
+    cueStep(c == "back");
   } else if (c == "pal") {                  // {"c":"pal","id":"...","f":fixture mask (0 = all),"fade":0}
     int pi = findPal(d["id"] | "");
     if (pi >= 0) startPalette(pi, (uint16_t)(d["f"] | 0), fadeOf(d["fade"]));
@@ -1366,7 +1479,7 @@ void setupHttp() {
     if (!ours(r)) return;
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
     LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json"); LittleFS.remove("/groups.json");
-    LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
+    LittleFS.remove("/tempo.txt"); LittleFS.remove("/last.json"); bpmSaveAt = 0;
     restartIn(800); sendOk(r);
   });
 
@@ -1418,7 +1531,8 @@ void setup() {
 
   dataRev = esp_random() >> 1;                // different after every start, so the phones load everything again
   applyDefaults();
-  if (cfg.autoplay.length()) playShow(findShow(cfg.autoplay));
+  if (cfg.autoplay == LAST_STATE) restoreLast();
+  else if (cfg.autoplay.length()) playShow(findShow(cfg.autoplay));
 
   xTaskCreatePinnedToCore(dmxTask, "dmx", 4096, nullptr, 5, nullptr, 1);
 
@@ -1439,11 +1553,13 @@ void loop() {
   }
   artnetPoll();
   if (bpmSaveAt && (int32_t)(now - bpmSaveAt) > 0) { bpmSaveAt = 0; writeFile("/tempo.txt", String(bpm, 1)); }
+  keepLast(now);
   ideOtaPoll();
 
   // broadcast state at most 10x per second
   if (stateDirty && now - lastBcast >= 100) {
     stateDirty = false;
+    lastDirty = true;
     lastBcast = now;
     if (ws.count()) ws.textAll(stateJson());
   }
