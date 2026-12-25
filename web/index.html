@@ -36,6 +36,8 @@ button.b:active{filter:brightness(1.3)}
 .grow{flex:1}
 .banner{background:#3b2f00;color:#ffd54a;border-radius:10px;padding:10px 12px;margin:10px 0;display:none}
 .banner.on{display:block}
+.hlr{margin-top:8px}
+.hlr .on{background:#ffd54a;color:#000}
 #bo.on{background:var(--bad)}
 /* XY pad */
 #xy{position:relative;width:100%;aspect-ratio:1/1;max-height:60vh;background:radial-gradient(circle at center,#2a2f3d 0,#171a21 70%);border-radius:var(--r);touch-action:none;overflow:hidden}
@@ -63,7 +65,7 @@ input[type=range].big::-webkit-slider-thumb{width:36px;height:36px;margin-top:-1
 .fxb.c3{grid-template-columns:repeat(3,1fr)}
 .fxb button{background:var(--card2);color:var(--fg);border:2px solid transparent;border-radius:12px;padding:8px 2px;font-size:12px;font-weight:600;min-width:0}
 .fxb button svg,.fxb button i{display:block;width:44px;height:30px;margin:0 auto 5px;pointer-events:none}
-.fxb svg{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round}
+.fxb svg{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fxb i{border-radius:8px}
 .fxb button.on{border-color:var(--acc);background:#7c5cff33}
 .sub{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:14px 0 6px}
@@ -126,6 +128,7 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
 .pad.lit:before,.pad.down:before{display:none}
 .pad.gone{opacity:.4}
 .lim{display:grid;grid-template-columns:1fr 72px 10px 72px;gap:6px;align-items:center;margin-top:8px}
+.fd{margin:0 0 12px}.fd output{font-weight:600;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}.fd b{min-width:0;overflow-wrap:anywhere}.fd input{touch-action:pan-y}
 .pads.edit .pad{touch-action:manipulation;border-style:dotted}
 .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .sws button{height:40px;border-radius:10px;border:3px solid transparent}
@@ -161,14 +164,16 @@ button.b.go{background:#1f9d4d;color:#fff}
   <button class="b s" id="bo" data-i18n="blackout" data-i18n-title="blackoutTip">Blackout</button>
 </header>
 <main>
-  <div class="banner" id="artB" data-i18n="artnetActive"></div>
+  <div class="banner" id="artB"></div>
   <div class="banner" id="playB"></div>
   <div class="cue" id="cueB"><button id="cueBk" data-i18n="cueBack"></button><button id="cueGo"><b>GO</b><span id="cueNx"></span></button></div>
   <div class="banner info" id="fxB"></div>
+  <div class="banner" id="hlM"><div class="row" style="flex-wrap:nowrap"><span class="grow" id="hlT"></span><button class="b s" id="hlOff" data-i18n="hlOff"></button></div></div>
 
   <!-- LIVE -->
   <section id="t-live" class="act">
     <div class="chips" id="fxChips"></div>
+    <div class="row hlr"><button class="b s" id="hlPrev" aria-label="◀">◀</button><button class="b s grow" id="hlB" data-i18n="hlight" data-i18n-title="hlTip"></button><button class="b s grow" id="hlL" data-i18n="locate" data-i18n-title="locTip"></button><button class="b s" id="hlNext" aria-label="▶">▶</button></div>
     <div class="card" id="xyCard">
       <div id="xy"><div id="xyz"></div><div id="xyd"></div><div id="xyl"></div></div>
       <div class="row" style="margin-top:10px">
@@ -198,6 +203,11 @@ button.b.go{background:#1f9d4d;color:#fff}
       <div id="colPals"><div class="sub" data-i18n="palCol"></div>
       <div class="chips" id="colChips"></div></div>
     </div>
+    <div class="card" id="beamCard">
+      <h2 data-i18n="beam"></h2>
+      <div id="beamPals"></div>
+      <p class="mut" style="margin:10px 0 0" data-i18n="beamHelp"></p>
+    </div>
     <div class="card">
       <div class="row"><button class="b p grow" id="saveScene" data-i18n="saveScene"></button><button class="b" id="defs" data-i18n="defaults"></button></div>
     </div>
@@ -212,6 +222,12 @@ button.b.go{background:#1f9d4d;color:#fff}
     <div class="pads" id="padGrid"></div>
     <p class="mut" id="noPads" data-i18n="noPads"></p>
     <p class="mut" id="padEdHelp" data-i18n="padEdHelp"></p>
+    <div class="card" id="subCard">
+      <h2 data-i18n="faders"></h2>
+      <div id="subList"></div>
+      <p class="mut" id="noSubs" data-i18n="noSubs"></p>
+      <button class="b s" id="subAdd" data-i18n="subAdd"></button>
+    </div>
     <div class="row"><button class="b p grow" id="padAdd" data-i18n="padAdd"></button><button class="b" id="padEdit"></button></div>
   </section>
 
@@ -233,7 +249,7 @@ button.b.go{background:#1f9d4d;color:#fff}
     <div class="chips" id="fxChips2"></div>
     <div class="card" id="mvCard">
       <h2 data-i18n="moves"></h2>
-      <div class="fxb c3" id="mvBtns"></div>
+      <div class="fxb" id="mvBtns"></div>
       <div class="sub"><span data-i18n="size"></span><b id="mvO"></b></div>
       <input type="range" min="5" max="100" id="mvS">
       <div class="sub"><span id="mvBL"></span><b id="mvT"></b></div>
@@ -242,6 +258,7 @@ button.b.go{background:#1f9d4d;color:#fff}
       <div id="mvPF"><div class="sub"><span data-i18n="phase"></span><b id="mvPO"></b></div>
       <input type="range" min="0" max="360" step="15" id="mvP">
       <div class="sf"><span data-i18n="phase0"></span><span data-i18n="phase1"></span></div></div>
+      <div id="mvWF"><div class="sub"><span data-i18n="order"></span></div><select id="mvW"></select></div>
       <label class="row" id="mvRF" style="margin-top:12px"><input type="checkbox" id="mvR"> <span data-i18n="reverse"></span></label>
       <p class="mut" style="margin:10px 0 0" data-i18n="mvHelp"></p>
     </div>
@@ -255,6 +272,7 @@ button.b.go{background:#1f9d4d;color:#fff}
       <div id="cxPF"><div class="sub"><span data-i18n="phase"></span><b id="cxPO"></b></div>
       <input type="range" min="0" max="360" step="15" id="cxP">
       <div class="sf"><span data-i18n="phase0"></span><span data-i18n="phase1"></span></div></div>
+      <div id="cxWF"><div class="sub"><span data-i18n="order"></span></div><select id="cxW"></select></div>
       <label class="row" id="cxRF" style="margin-top:12px"><input type="checkbox" id="cxR"> <span data-i18n="reverse"></span></label>
     </div>
     <div class="card" id="dxCard">
@@ -266,6 +284,7 @@ button.b.go{background:#1f9d4d;color:#fff}
       <div id="dxPF"><div class="sub"><span data-i18n="phase"></span><b id="dxPO"></b></div>
       <input type="range" min="0" max="360" step="15" id="dxP">
       <div class="sf"><span data-i18n="phase0"></span><span data-i18n="phase1"></span></div></div>
+      <div id="dxWF"><div class="sub"><span data-i18n="order"></span></div><select id="dxW"></select></div>
       <label class="row" id="dxRF" style="margin-top:12px"><input type="checkbox" id="dxR"> <span data-i18n="reverse"></span></label>
     </div>
   </section>
@@ -329,9 +348,12 @@ button.b.go{background:#1f9d4d;color:#fff}
       <p class="mut" id="ipInfo"></p>
     </div>
     <div class="card">
-      <h2>Art-Net (QLC+)</h2>
+      <h2 data-i18n="netIn"></h2>
       <label class="row f"><input type="checkbox" id="cArt"> <span data-i18n="artnetOn"></span></label>
       <div class="f"><span data-i18n="universe"></span><input type="number" id="cUni" min="0" max="32767"></div>
+      <label class="row f"><input type="checkbox" id="cSacn"> <span data-i18n="sacnOn"></span></label>
+      <div class="f"><span data-i18n="sacnUni"></span><input type="number" id="cSUni" min="1" max="63999"></div>
+      <p class="mut" style="margin:0" data-i18n="netHelp"></p>
     </div>
     <button class="b p" id="cSave" style="width:100%" data-i18n="saveSettings"></button>
     <div class="card">
@@ -392,8 +414,16 @@ button.b.go{background:#1f9d4d;color:#fff}
   <div class="f" id="pdFixF"><span data-i18n="fixtures"></span><div class="chips" id="pdFix"></div></div>
   <div class="f row" id="pdColsF" style="flex-wrap:nowrap"><input type="color" id="pdA"><span class="mut">↔</span><input type="color" id="pdB"></div>
   <div class="f" id="pdPhF"><div class="sub"><span data-i18n="phase"></span><b id="pdPhO"></b></div><input type="range" min="0" max="360" step="15" id="pdPh"><div class="sf"><span data-i18n="phase0"></span><span data-i18n="phase1"></span></div></div>
+  <div class="f" id="pdWF"><span data-i18n="order"></span><select id="pdW"></select></div>
   <label class="row f" id="pdRF"><input type="checkbox" id="pdRev"> <span data-i18n="reverse"></span></label>
   <div class="row"><button class="b p grow" id="pdSave" data-i18n="save"></button><button class="b" id="pdL">←</button><button class="b" id="pdR">→</button><button class="b d" id="pdDel" data-i18n="del"></button></div>
+</div></div>
+<div class="sheet" id="sbSheet"><div>
+  <div class="row"><h2 class="grow" id="sbTitle"></h2><button class="b s" id="sbClose" data-i18n="cancel"></button></div>
+  <div class="f"><span data-i18n="subDoes"></span><select id="sbWhat"></select><p class="mut" id="sbHelp" style="margin:6px 0 0"></p></div>
+  <div class="f"><span data-i18n="name"></span><input type="text" id="sbName" maxlength="40" autocomplete="off"></div>
+  <div class="f" id="sbFixF"><span data-i18n="fixtures"></span><div class="chips" id="sbFix"></div></div>
+  <div class="row"><button class="b p grow" id="sbSave" data-i18n="save"></button><button class="b" id="sbL">↑</button><button class="b" id="sbR">↓</button><button class="b d" id="sbDel" data-i18n="del"></button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -466,12 +496,17 @@ const COLORS=[[255,0,0,0],[0,255,0,0],[0,0,255,0],[0,0,0,255],[255,180,0,0],[255
 const OFF=11;
 const FADES=[0,0.5,1,2,5];
 
-let cfg=null,ed=null,cfgSrc="",undo=[],scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],fixMap=[],fixN=0,   // cfg: the saved settings; ed: the copy edited on the Settings tab. fixMap: where each fixture was in the list at the last save (-1 = new)
+let cfg=null,ed=null,cfgSrc="",undo=[],scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],subs=[],subL=[],hl=null,hlHome=false,fixMap=[],fixN=0,   // cfg: the saved settings; ed: the copy edited on the Settings tab. fixMap: where each fixture was in the list at the last save (-1 = new). subs, subL: the faders and where they are (0-255). hl: the fixtures highlighted now, {f: mask, h: in the middle}
   vals=[],play=null,step=0,allGo=false,bo=false,art=false,info={};
-let fx={m:{t:0,s:30,b:8,f:0,p:0,r:false},c:{t:0,b:4,f:0,p:360,r:false,c1:0xff0000,c2:255},d:{t:0,b:4,f:0,p:0,r:false}},mdim=100,mspd=100,bpm=120,fxLocal=0;   // effects, master dimmer/speed, tempo
+let fx={m:{t:0,s:30,b:8,f:0,p:0,r:false,w:0},c:{t:0,b:4,f:0,p:360,r:false,w:0,c1:0xff0000,c2:255},d:{t:0,b:4,f:0,p:0,r:false,w:0}},mdim=100,mspd=100,bpm=120,fxLocal=0;   // effects, master dimmer/speed, tempo
 let ws=null,pending={},lastLocal=0,fadeSel=1,editShow=null,offs=[],sel=[0],openFx=-1;
 
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),1800)}
+// Fixture masks: bit k = fixture k. Plain numbers, as they are exact up to 53 bits; the bit operators of JavaScript stop at 32.
+const MAXFIX=48,NOFIX=2**52;   // NOFIX: a mask that is not empty, but has no fixture in it
+function inMask(m,k){return Math.floor((m||0)/2**k)%2===1}
+function toMask(a){return [...new Set(a)].reduce((m,f)=>m+2**f,0)}
+function meet(a,b){return cfg.fixtures.some((f,k)=>inMask(a,k)&&inMask(b,k))}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function calcOffs(){let o=0;offs=cfg.fixtures.map(f=>{const r=o;o+=f.channels.length;return r});return o}
@@ -506,7 +541,7 @@ function reload(){return loading||(loading=load().catch(()=>{}).finally(()=>load
 function edit(){ed=copyCh(cfg);fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;undo=[];if(openFx>=fixN)openFx=-1}
 async function load(){
   const d=await (await fetch("/api/data",{cache:"no-store",signal:later(20000)})).json(),src=JSON.stringify(d.config);
-  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];groups=d.groups||[];info=d;
+  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];groups=d.groups||[];subs=d.subs||[];info=d;
   if((cfg.ver||1)<2){   // fix the old default channel map
     let ch=false;cfg.fixtures.forEach(f=>{if(f.channels.map(c=>c.type).join(",")===OLD_TYPES){f.channels=defCh();ch=true}});
     cfg.ver=2;
@@ -548,7 +583,9 @@ function onState(m){
   if(m.t!=="state")return;
   if(m.rev!==undefined&&m.rev!==info.rev&&!busy&&!(info.rev>m.rev&&info.rev-m.rev<1000))reload();   // another phone saved something, or the ESP32 restarted
   const pChanged=m.play!==play||m.step!==step||!!m.go!==allGo,now=Date.now();
-  play=m.play;step=m.step??0;allGo=!!m.go;bo=m.bo;art=m.art;
+  play=m.play;step=m.step??0;allGo=!!m.go;bo=m.bo;art=m.art&&(m.src||"Art-Net");
+  if(JSON.stringify(m.hl||null)!==JSON.stringify(hl)){if(m.hl&&!hl)hlHome=m.hl.h;hl=m.hl||null;renderHl();updLive()}
+  subL=m.sm||[];updSubs();
   if(now-lastLocal<=500||now-fxLocal<=500){clearTimeout(late);late=setTimeout(()=>send({c:"state"}),600)}   // skipped below, so ask again
   if(now-lastLocal>500&&m.v.length===total()){vals=m.v;updLive()}
   if(m.fx&&now-fxLocal>500){const same=JSON.stringify([fx,mdim,mspd,bpm])===JSON.stringify([m.fx,m.md,m.ms,m.bpm]);fx=m.fx;mdim=m.md;mspd=m.ms;bpm=m.bpm;if(!same)renderFx()}
@@ -571,10 +608,10 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden||!ws)return
 /* ---------- Status ---------- */
 function updStatus(){
   $("bo").classList.toggle("on",bo);
-  $("artB").classList.toggle("on",!!art);
+  $("artB").classList.toggle("on",!!art);if(art)$("artB").textContent=t("artnetActive",art);
   const sh=shows.find(s=>s.id===play);
   $("stopB").style.display=sh||fx.m.t||fx.c.t||fx.d.t?"":"none";
-  const act=[fx.m.t&&t("moveNames")[fx.m.t-1],fx.c.t&&t("colorFxNames")[fx.c.t-1],fx.d.t&&t("dimFxNames")[fx.d.t-1],mdim!==100&&t("dimAt",mdim),mspd!==100&&t("speedAt",mspd)].filter(Boolean);
+  const act=[fx.m.t&&t("moveNames")[fx.m.t-1],fx.c.t&&t("colorFxNames")[fx.c.t-1],fx.d.t&&t("dimFxNames")[fx.d.t-1],mdim!==100&&t("dimAt",mdim),mspd!==100&&t("speedAt",mspd),...subs.map((u,k)=>(u.k==="scene"?subL[k]&&subScene(u):subL[k]<255)&&t("subAt",u.name,pct(subL[k])))].filter(Boolean);
   $("fxB").classList.toggle("on",act.length>0);$("fxB").textContent=t("fxOn",act.join(" · "));
   $("playB").classList.toggle("on",!!sh);
   if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t(sc?"playingScene":"playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
@@ -592,6 +629,24 @@ $("cueGo").onclick=()=>send({c:"go"});
 $("cueBk").onclick=()=>send({c:"back"});
 $("bo").onclick=()=>send({c:"blackout",on:!bo});
 $("stopB").onclick=()=>{send({c:"stop"});fxLocal=0};
+
+/* ---------- Highlight and Locate (the firmware only changes the output, so switching it off brings everything back) ---------- */
+function setHl(home){hlHome=home;flush();hl={f:toMask(sel),h:home};send({c:"hl",...hl});renderHl();updLive()}
+function endHl(){hl=null;send({c:"hl",f:0});renderHl();updLive()}
+function renderHl(){
+  if(!cfg)return;
+  $("hlB").classList.toggle("on",!!hl&&!hlHome);$("hlL").classList.toggle("on",!!hl&&hlHome);
+  $("hlPrev").style.display=$("hlNext").style.display=hl&&cfg.fixtures.length>1?"":"none";
+  $("hlM").classList.toggle("on",!!hl);if(hl){const n=cfg.fixtures.filter((f,k)=>inMask(hl.f,k)).length;$("hlT").textContent=n===cfg.fixtures.length&&n>1?t("hlAll"):t(n>4?"hlMany":"hlOn",n>4?n:fixNames(hl.f))}
+}
+$("hlB").onclick=()=>hl&&!hlHome?endHl():setHl(false);
+$("hlL").onclick=()=>hl&&hlHome&&hl.h?endHl():setHl(true);
+$("hlOff").onclick=endHl;
+// The previous or the next fixture alone
+function hlStep(d){const n=cfg.fixtures.length;sel=[((d>0?Math.max(...sel):prim())+d+n)%n];selChanged()}
+$("hlPrev").onclick=()=>hlStep(-1);$("hlNext").onclick=()=>hlStep(1);
+// The heads stand in the middle because of Locate: from now on they are aimed from there
+function aimFromHome(){if(hl&&hl.h){hl.h=false;applyFan(.5,.5,0,0)}}
 
 /* ---------- Live ---------- */
 function anySel(type){return sel.some(f=>gi(f,type)>=0)}
@@ -634,7 +689,7 @@ function updLive(){
   cfg.fixtures[p].channels.forEach((c,i)=>{const s=$("s"+i);if(!s)return;if(document.activeElement!==s)s.value=vals[o+i]??0;$("o"+i).textContent=vals[o+i]??0});
   const d=sel.map(f=>gi(f,"dimmer")).find(x=>x>=0);if(d!==undefined&&!dragDim)$("dimS").value=vals[d]??0;
   const lb=$("laserB");if(lb){const on=laserOn();lb.classList.toggle("on",on);lb.setAttribute("aria-pressed",on)}
-  if(mvSel().length&&!dragXY){const f=getFan();placeDot(f.x,f.y);showFan(f)}
+  if(mvSel().length&&!dragXY){const f=hl&&hl.h?{x:.5,y:.5,p:0,t:0}:getFan();placeDot(f.x,f.y);showFan(f)}
   const h=heads()[0],q=h!==undefined&&limits(cfg.fixtures[h]),z=$("xyz").style;   // the area the first selected head can reach
   z.display=q&&q.some((v,i)=>v!==(i&1)*255)?"":"none";
   if(q){z.left=q[0]/2.55+"%";z.width=(q[1]-q[0])/2.55+"%";z.top=q[2]/2.55+"%";z.height=(q[3]-q[2])/2.55+"%"}
@@ -643,13 +698,14 @@ function pickChip(e){
   const d=e.target.dataset;
   if(d.all)sel=sel.length===cfg.fixtures.length?[0]:cfg.fixtures.map((f,k)=>k);
   else if(d.f!==undefined){const k=+d.f;sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k];if(!sel.length)sel=[k]}
-  else if(d.g!==undefined)sel=cfg.fixtures.map((f,k)=>k).filter(k=>groups[d.g].f>>k&1);
+  else if(d.g!==undefined)sel=cfg.fixtures.map((f,k)=>k).filter(k=>inMask(groups[d.g].f,k));
   else if(d.gnew)return newGroup();
   else if(d.gman)return openPals("group");
   else return;
   if(!sel.length)sel=[0];
-  localStorage.dmxSel=JSON.stringify(sel);renderLive();renderFx();
+  selChanged();
 }
+function selChanged(){localStorage.dmxSel=JSON.stringify(sel);renderLive();renderFx();if(hl)setHl(hlHome)}
 $("fxChips").addEventListener("click",pickChip);$("fxChips2").addEventListener("click",pickChip);
 $("sliders").addEventListener("input",e=>{const i=+e.target.dataset.i;if(isNaN(i))return;mapTargets(i).forEach(g=>setG(g,+e.target.value));$("o"+i).textContent=e.target.value;updLive()});
 let dragDim=false;
@@ -705,7 +761,7 @@ function applyFan(x,y,p,t){
 }
 [["fanP",0],["fanT",1]].forEach(([id,j])=>$(id).addEventListener("input",e=>{
   let v=+e.target.value;if(Math.abs(v)<4)v=0;   // snaps to "no fan"
-  const f=getFan();applyFan(f.x,f.y,j?f.p:v,j?v:f.t);updLive();
+  aimFromHome();const f=getFan();applyFan(f.x,f.y,j?f.p:v,j?v:f.t);updLive();
 }));
 function setPT(p,q){
   p=clamp1(p);q=clamp1(q);
@@ -716,7 +772,7 @@ function setPT(p,q){
 }
 const xy=$("xy");
 xy.addEventListener("pointerdown",e=>{
-  dragXY=true;xy.setPointerCapture(e.pointerId);
+  dragXY=true;xy.setPointerCapture(e.pointerId);aimFromHome();
   const r=xy.getBoundingClientRect(),{x:p,y:q}=getFan();
   xyStart={x:e.clientX,y:e.clientY,p,t:q,w:r.width,h:r.height,l:r.left,tp:r.top};
   if(!$("fine").checked)setPT((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
@@ -727,7 +783,7 @@ xy.addEventListener("pointermove",e=>{
   else setPT((e.clientX-s.l)/s.w,(e.clientY-s.tp)/s.h);
 });
 ["pointerup","pointercancel"].forEach(ev=>xy.addEventListener(ev,()=>{dragXY=false;lastLocal=Date.now()}));
-$("center").onclick=()=>setPT(.5,.5);
+$("center").onclick=()=>{aimFromHome();setPT(.5,.5)};
 $("defs").onclick=()=>{send({c:"defaults"});lastLocal=0;fxLocal=0};
 $("saveScene").onclick=async()=>{
   const n=prompt(t("sceneName"),`${t("scene")} ${scenes.length+1}`);if(!n)return;
@@ -736,7 +792,7 @@ $("saveScene").onclick=async()=>{
   const f=pals.filter(p=>(s.pr||[]).flat().includes(p.id)).map(p=>p.name);
   toast(f.length?t("sceneFollows",f.join(", ")):t("sceneSaved"));
 };
-// The current state into scene s; "pr" = the palettes in use, per fixture: [position, color]
+// The current state into scene s; "pr" = the palettes in use, per fixture: [position, color, gobo, focus, prism, extra]
 function capture(s){s.v=snapshot();s.fx=copyCh(fx);if(prs.flat().some(Boolean))s.pr=copyCh(prs);else delete s.pr}
 function snapshot(){return cfg.fixtures.map((f,fi)=>f.channels.map((c,i)=>vals[offs[fi]+i]??0))}
 
@@ -771,7 +827,7 @@ async function newGroup(){
   const n=(prompt(t("grpName"),`${t("grpNew")} ${groups.length+1}`)||"").trim();if(!n)return;
   await saveGroups([...groups,{id:uid(),name:n,f:toMask(sel)}]);
 }
-function fixNames(m){return cfg.fixtures.filter((f,k)=>m>>k&1).map(f=>f.name).join(", ")}
+function fixNames(m){return cfg.fixtures.filter((f,k)=>inMask(m,k)).map(f=>f.name).join(", ")}
 async function groupAction(a,id){
   const g=groups.find(x=>x.id===id),put=o=>saveGroups(groups.map(x=>x.id===id?{...x,...o}:x));
   if(a==="ren"){const n=(prompt(t("newName"),g.name)||"").trim();if(!n)return;await put({name:n})}
@@ -782,23 +838,40 @@ async function groupAction(a,id){
 /* Scenes, palettes, pads and groups refer to fixtures by their place in the list. After fixtures were deleted, map[old place] = new place or -1. */
 async function remapFixtures(map){
   const list=a=>{const r=[];(a||[]).forEach((x,k)=>{if(map[k]>=0)r[map[k]]=x});for(let i=0;i<r.length;i++)r[i]??=null;return r};
-  const mask=m=>map.reduce((r,n,k)=>n>=0&&m>>k&1?r|1<<n:r,0),only=m=>m?mask(m)||1<<15:0;   // 0 means "all" in pads, so an emptied one points at no fixture
+  const mask=m=>map.reduce((r,n,k)=>n>=0&&inMask(m,k)?r+2**n:r,0),only=m=>m?mask(m)||NOFIX:0;   // 0 means "all" in pads, so an emptied one points at no fixture
   const stopEmpty=x=>{for(const l of Object.values(x))if(!l.f)l.t=0};
   const sc=copyCh(scenes),pl=copyCh(pals),pd=copyCh(pads);
   sc.forEach(s=>{s.v=list(s.v).map(x=>x||[]);if(s.pr)s.pr=list(s.pr).map(x=>x||["",""]);if(s.fx){s.fx.m.f=mask(s.fx.m.f);for(const x of ["c","d"])if(s.fx[x])s.fx[x].f=mask(s.fx[x].f);stopEmpty(s.fx)}});
-  pl.forEach(p=>{if(p.k==="pos")p.v=list(p.v)});
+  pl.forEach(p=>{
+    if(p.k==="color")return;
+    // a deleted fixture leaves its gobo (focus...) values to one with the same channel types that has none of its own
+    if(p.k!=="pos")map.forEach((n,k)=>{if(n>=0||!p.v[k])return;const h=map.findIndex((m,i)=>m>=0&&!(p.v[i]||[]).length&&model(i)===model(k));if(h>=0)p.v[h]=p.v[k]});
+    p.v=list(p.v);
+  });
   pd.forEach(p=>{if(p.f)p.f=only(p.f);if(p.fx)for(const x of Object.values(p.fx))x.f=only(x.f)});
+  const sb=subs.map(u=>u.f?{...u,f:only(u.f)}:u);
   const gr=groups.map(g=>({...g,f:mask(g.f)})).filter(g=>g.f);
   const put=async(url,now,old,set)=>{await post(url,now);set(now);undo.push(async()=>{await post(url,old);set(old)})};
-  await put("/api/scenes",sc,scenes,x=>scenes=x);await put("/api/palettes",pl,pals,x=>pals=x);await put("/api/pads",pd,pads,x=>pads=x);await put("/api/groups",gr,groups,x=>groups=x);
+  await put("/api/scenes",sc,scenes,x=>scenes=x);await put("/api/palettes",pl,pals,x=>pals=x);await put("/api/pads",pd,pads,x=>pads=x);await put("/api/groups",gr,groups,x=>groups=x);await put("/api/subs",sb,subs,x=>subs=x);
   const f=copyCh(fx);f.m.f=mask(f.m.f);f.c.f=mask(f.c.f);f.d.f=mask(f.d.f);stopEmpty(f);return f;   // the running effects, to be set once the new settings are in
 }
 // Puts back the lists if the settings could not be saved after them; what fails now is tried again before the next save
 async function rollback(){while(undo.length){await undo[undo.length-1]();undo.pop()}}
 
-/* ---------- Palettes: saved positions ("pos") and colors ("color"); format in the firmware's parsePals ---------- */
+/* ---------- Palettes: saved parts of the light, "k" is one of PARTS; format in the firmware's parsePals ---------- */
 const PAL_TYPES=["red","green","blue","white","amber","uv","color"];
-function palFix(p){return cfg.fixtures.map((f,k)=>k).filter(f=>p.k==="color"?PAL_TYPES.some(x=>gi(f,x)>=0):p.v[f]&&gi(f,"pan")>=0&&gi(f,"tilt")>=0)}
+const PARTS=["pos","color","gobo","focus","prism","extra"],MAXPALS=128;   // a scene's "pr" has one place for each, per fixture
+const PART_TYPES={gobo:["gobo","goborot"],focus:["focus","zoom","iris"],prism:["prism","prismrot","frost"],extra:["strobe","function","generic"]},BEAM=Object.keys(PART_TYPES);
+const palTitle=k=>k==="pos"?t("palPos"):k==="color"?t("palCol"):t("palMore")[k][0],palNewT=k=>k==="pos"?t("palNewPos"):k==="color"?t("palNewCol"):t("palMore")[k][1];
+function partCh(f,k){const r=[];cfg.fixtures[f].channels.forEach((c,i)=>{if(PART_TYPES[k].includes(c.type))r.push(offs[f]+i)});return r}   // the channels of fixture f that such a palette sets
+const model=f=>cfg.fixtures[f].channels.map(c=>c.type).join();
+// The palette's values for fixture f: its own, or those of a fixture with the same channel types (as palVals in the firmware)
+function palVals(p,f){
+  const n=partCh(f,p.k).length,fits=x=>x&&x.length===n;if(!n)return null;
+  if(fits(p.v[f]))return p.v[f];
+  const m=model(f);return p.v.find((x,j)=>j<cfg.fixtures.length&&fits(x)&&model(j)===m)||null;
+}
+function palFix(p){return cfg.fixtures.map((f,k)=>k).filter(f=>p.k==="color"?PAL_TYPES.some(x=>gi(f,x)>=0):p.k==="pos"?p.v[f]&&gi(f,"pan")>=0&&gi(f,"tilt")>=0:palVals(p,f))}
 function palRgb(p){const v=p.v,w=v.white||0;return `rgb(${["red","green","blue"].map((x,i)=>Math.min(255,(v[x]||0)+w+Math.round((v.amber||0)*[1,.6,0][i])+Math.round((v.uv||0)*[.4,0,1][i]))).join()})`}
 function renderPals(){
   if(!cfg)return;
@@ -806,16 +879,23 @@ function renderPals(){
     const own=pals.filter(p=>p.k===k);
     $(id).innerHTML=own.map(p=>{const f=palFix(p).filter(x=>sel.includes(x)),on=f.length&&f.every(x=>prs[x]&&prs[x][j]===p.id);
       return `<button data-p="${esc(p.id)}" class="${on?"on":""}" ${f.length?"":"disabled"}>${k==="color"?`<i style="background:${palRgb(p)}"></i>`:""}${esc(p.name)}</button>`}).join("")+
-      `<button data-new="${k}">＋ ${t(k==="color"?"palNewCol":"palNewPos")}</button>`+(own.length?`<button data-man="${k}">⋯</button>`:"");
+      `<button data-new="${k}">＋ ${palNewT(k)}</button>`+(own.length?`<button data-man="${k}">⋯</button>`:"");
   };
   row("posChips","pos",0);row("colChips","color",1);
   $("colPals").style.display=PAL_TYPES.some(anySel)?"":"none";
+  const b=BEAM.filter(k=>sel.some(f=>partCh(f,k).length));$("beamCard").style.display=b.length?"":"none";
+  $("beamPals").innerHTML=b.map(k=>`<div class="sub">${palTitle(k)}</div><div class="chips" id="${k}Chips"></div>`).join("");
+  b.forEach(k=>row(k+"Chips",k,PARTS.indexOf(k)));
 }
 // What is set now on the selected fixtures; null if there is nothing to save
 function palNow(k,old){
   if(k==="pos"){
     const a=cfg.fixtures.map((f,i)=>sel.includes(i)&&gi(i,"pan")>=0&&gi(i,"tilt")>=0?["pan","tilt"].map(x=>{const h=gi(i,x),l=gi(i,x+"fine");return vals[h]*256+(l>=0?vals[l]:0)}):old&&old[i]||null);
     return a.some(Boolean)?a:null;
+  }
+  if(k!=="color"){
+    const a=cfg.fixtures.map((f,i)=>{const c=partCh(i,k);return sel.includes(i)&&c.length?c.map(x=>vals[x]):old&&old[i]||null});
+    return sel.some(f=>a[f])?a:null;
   }
   const f=sel.find(i=>PAL_TYPES.some(x=>gi(i,x)>=0));if(f===undefined)return null;
   const v={};PAL_TYPES.forEach(x=>{const i=gi(f,x);if(i>=0)v[x]=vals[i]});
@@ -825,10 +905,10 @@ function flush(){if(Object.keys(pending).length){send({c:"set",v:pending});pendi
 function usePal(id,mask){flush();lastLocal=fxLocal=0;send({c:"pal",id,f:mask})}
 async function savePals(a){await post("/api/palettes",a);pals=a;renderPals();renderScenes();renderPads()}
 async function newPal(k){
-  if(pals.length>=64)return toast(t("maxPals"));
-  if(k==="pos"?!mvSel().length:!PAL_TYPES.some(anySel))return toast(t("palNoSel"));
-  const v=palNow(k);if(!v)return toast(t("palNoColor"));
-  const n=(prompt(t("palName"),`${t(k==="color"?"palNewCol":"palNewPos")} ${pals.filter(p=>p.k===k).length+1}`)||"").trim();if(!n)return;
+  if(pals.length>=MAXPALS)return toast(t("maxPals",MAXPALS));
+  if(k==="pos"?!mvSel().length:k==="color"&&!PAL_TYPES.some(anySel))return toast(t("palNoSel"));
+  const v=palNow(k);if(!v)return toast(t(k==="color"?"palNoColor":"palNoSel"));
+  const n=(prompt(t("palName"),`${palNewT(k)} ${pals.filter(p=>p.k===k).length+1}`)||"").trim();if(!n)return;
   const p={id:uid(),name:n,k,v};await savePals([...pals,p]);usePal(p.id,toMask(sel));toast(t("palSaved",n));
 }
 function palClick(e){
@@ -836,13 +916,13 @@ function palClick(e){
   if(d.p)usePal(d.p,toMask(sel));else if(d.new)newPal(d.new);
   else if(d.man)openPals(d.man);
 }
-$("posChips").addEventListener("click",palClick);$("colChips").addEventListener("click",palClick);
-let plKind="pos";   // the list open in the sheet: pos, color or group
+["posChips","colChips","beamPals"].forEach(id=>$(id).addEventListener("click",palClick));
+let plKind="pos";   // the list open in the sheet: one of PARTS, or group
 function openPals(k){plKind=k;renderPalList();$("plSheet").classList.add("on");$("plSheet").firstElementChild.scrollTop=0}
 const palScenes=id=>scenes.filter(s=>(s.pr||[]).flat().includes(id));
 function renderPalList(){
   const gr=plKind==="group";
-  $("plTitle").textContent=t(gr?"grpTitle":plKind==="color"?"palCol":"palPos");$("plHelp").textContent=t(gr?"grpHelp":"palHelp");
+  $("plTitle").textContent=gr?t("grpTitle"):palTitle(plKind);$("plHelp").textContent=t(gr?"grpHelp":"palHelp");
   $("plList").innerHTML=(gr?groups:pals.filter(p=>p.k===plKind)).map(p=>`<div class="li" data-id="${esc(p.id)}"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><div class="mut">${gr?esc(fixNames(p.f)):t("usedScenes",palScenes(p.id).length)+", "+t("usedPads",pads.filter(x=>x.ref===p.id).length)}</div></div>
     <button class="b s" data-a="up">${t("palUpdate")}</button><button class="b s" data-a="ren">✎</button><button class="b s d" data-a="del">✕</button></div>`).join("");
 }
@@ -857,7 +937,7 @@ $("plList").addEventListener("click",async e=>{
     if(p.k==="pos"&&!mvSel().length)return toast(t("palNoSel"));
     const v=palNow(p.k,p.v);if(!v)return toast(t(p.k==="color"?"palNoColor":"palNoSel"));
     if(!confirm(t("palConfirmUp",p.name)))return;
-    const j=p.k==="color"?1:0,on=prs.map((r,f)=>r[j]===id?f:-1).filter(f=>f>=0);   // fixtures using it now follow at once
+    const j=PARTS.indexOf(p.k),on=prs.map((r,f)=>r[j]===id?f:-1).filter(f=>f>=0);   // fixtures using it now follow at once
     await put({v});usePal(id,toMask([...new Set([...sel,...on])]));toast(t("palSaved",p.name));
   }else if(a==="del"){
     if(!confirm(t("palConfirmDel",p.name)))return;
@@ -868,10 +948,11 @@ $("plList").addEventListener("click",async e=>{
 });
 // Writes the palette's values into the scene, so it looks the same without the palette (same rules as palValues in the firmware)
 function unlinkPal(s,p){
-  const j=p.k==="color"?1:0,ok=palFix(p);
+  const j=PARTS.indexOf(p.k),ok=palFix(p);
   (s.pr||[]).forEach((r,f)=>{
     if(r[j]!==p.id)return;r[j]="";if(!ok.includes(f))return;
     const ch=cfg.fixtures[f].channels,v=s.v[f]||(s.v[f]=ch.map(c=>c.def)),set=(x,y)=>{const i=gi(f,x);if(i>=0)v[i-offs[f]]=y};
+    if(j>1){const w=palVals(p,f);partCh(f,p.k).forEach((c,i)=>v[c-offs[f]]=w[i]);return}
     if(j===0){set("pan",p.v[f][0]>>8);set("panfine",p.v[f][0]&255);set("tilt",p.v[f][1]>>8);set("tiltfine",p.v[f][1]&255);return}
     const add=gi(f,"white")>=0?0:p.v.white||0;
     PAL_TYPES.forEach((x,i)=>{if(x!=="color")set(x,Math.min(255,(p.v[x]||0)+(i<3?add:0)));else if(p.v[x]!==undefined)set(x,p.v[x])});
@@ -880,17 +961,18 @@ function unlinkPal(s,p){
 }
 
 /* ---------- Effects, master, tempo (state lives in the firmware; keys as in its readFx) ---------- */
-const MV_PATH=["M22 4a11 11 0 1 0 .1 0","M22 15C12 0 4 6 4 15s8 15 18 0 18-9 18 0-8 15-18 0","M3 15q4.8-20 9.5 0t9.5 0 9.5 0 9.5 0","M5 15h34M11 9l-6 6 6 6M33 9l6 6-6 6","M5 23L15 6L22 24L31 11L39 20M5 23h.1M15 6h.1M22 24h.1M31 11h.1M39 20h.1"];
+const MV_PATH=["M22 4a11 11 0 1 0 .1 0","M22 15C12 0 4 6 4 15s8 15 18 0 18-9 18 0-8 15-18 0","M3 15q4.8-20 9.5 0t9.5 0 9.5 0 9.5 0","M5 15h34M11 9l-6 6 6 6M33 9l6 6-6 6","M5 23L15 6L22 24L31 11L39 20M5 23h.1M15 6h.1M22 24h.1M31 11h.1M39 20h.1","M22 4L36 26H8Z","M11 4H33V26H11Z","M4 15a18 9 0 1 0 36 0a18 9 0 1 0-36 0"];
 const CX_BG=["linear-gradient(90deg,#f33,#fd0,#3d5,#0cf,#55f,#e3e)","linear-gradient(90deg,#f00 16.6%,#fb0 0 33.3%,#0f0 0 50%,#0ff 0 66.6%,#00f 0 83.3%,#a0f 0)","linear-gradient(90deg,#0cf 25%,#f3a 0 50%,#fd0 0 75%,#62f 0)",""];
 const DX_BG=["linear-gradient(90deg,#fff 25%,#444 25% 50%,#fff 50% 75%,#444 75%)","radial-gradient(circle,#fff,#444 75%)","linear-gradient(90deg,#444,#fff,#444,#fff,#444)"];
 const MV_BEATS=[32,16,8,4,2],CX_BEATS=[16,8,4,2,1];
-function toMask(a){return a.reduce((m,f)=>m|1<<f,0)}
 function hasRgb(f){return ["red","green","blue"].every(x=>gi(f,x)>=0)}
 function mvSel(){return sel.filter(f=>gi(f,"pan")>=0&&gi(f,"tilt")>=0)}
 function lightSel(){return sel.filter(f=>["dimmer","red","green","blue","white","amber","uv"].some(x=>gi(f,x)>=0))}
 // Which settings an effect of type k has in layer l (m = movement, c = color, d = brightness) on n fixtures. The wave always runs along them.
 function hasPhase(l,k,n){return n>1&&(l==="m"?k!==3:l==="c"?k<3:k===2)}
-function hasRev(l,k,n){return l==="m"?k<4||k===4&&n>1:l==="c"?k<3:n>1}
+function hasRev(l,k,n){return l==="m"?k!==5&&(k!==4||n>1):l==="c"?k<3:n>1}
+function hasOrder(l,n){return n>(l==="m"?1:2)}   // movement: with two, the second one can move in mirror image
+const orderOpts=()=>t("orders").map((x,i)=>`<option value="${i}">${x}</option>`).join("");
 function cxSel(){return lightSel().filter(hasRgb)}
 const LAYERS=[["c","cx",CX_BG,"colorFxNames","cxBeats",cxSel],["d","dx",DX_BG,"dimFxNames","dxBeats",lightSel]];
 const hex=n=>"#"+n.toString(16).padStart(6,"0"),unhex=h=>parseInt(h.slice(1),16);
@@ -904,7 +986,7 @@ function renderFx(){
   $("fxChips2").style.display=multi?"":"none";$("fxChips2").innerHTML=multi?$("fxChips").innerHTML:"";
   set("mdS",mdim);set("msS",mspd);set("mvS",fx.m.s);
   $("mdO").textContent=mdim+"%";$("msO").textContent=mspd+"%";$("mvO").textContent=fx.m.s+"%";$("bpmO").textContent=Math.round(bpm)+" BPM";
-  const on=(a,f)=>!!(a&&f&toMask(sel));   // lit if it runs on a selected fixture
+  const on=(a,f)=>!!a&&meet(f,toMask(sel));   // lit if it runs on a selected fixture
   $("mvCard").style.display=mvSel().length?"":"none";
   $("mvBtns").innerHTML=MV_PATH.map((d,k)=>`<button data-k="${k+1}" class="${on(fx.m.t===k+1,fx.m.f)?"on":""}"><svg viewBox="0 0 44 30"><path d="${d}"/></svg>${t("moveNames")[k]}</button>`).join("");
   const seg=(a,b)=>a.map(x=>`<button data-b="${x}" class="${x===b?"act":""}">${x}</button>`).join("");
@@ -912,6 +994,7 @@ function renderFx(){
     const o=fx[l],k=o.t||(l==="d"?2:1);   // off: as for the first one that a single lamp can do, too
     $(id+"PF").style.display=hasPhase(l,k,n)?"":"none";set(id+"P",o.p);$(id+"PO").textContent=phaseText(o.p);
     $(id+"RF").style.display=hasRev(l,k,n)?"":"none";$(id+"R").checked=o.r;
+    $(id+"WF").style.display=hasOrder(l,n)?"":"none";$(id+"W").innerHTML=orderOpts();$(id+"W").value=o.w||0;
     $(id+"T").textContent=secs(o.b);
   };
   $("mvBeats").innerHTML=seg(MV_BEATS,fx.m.b);$("mvBL").textContent=mvBeatsL(fx.m.t);more("m","mv",mvSel().length);
@@ -943,7 +1026,7 @@ for(const [l,id,,,,pick] of LAYERS){
   });
   $(id+"Beats").addEventListener("click",e=>{const b=+e.target.dataset.b;if(b)setFx({[l]:{b}})});
 }
-[["m","mv"],["c","cx"],["d","dx"]].forEach(([l,id])=>$(id+"R").onchange=e=>setFx({[l]:{r:e.target.checked}}));
+[["m","mv"],["c","cx"],["d","dx"]].forEach(([l,id])=>{$(id+"R").onchange=e=>setFx({[l]:{r:e.target.checked}});$(id+"W").onchange=e=>setFx({[l]:{w:+e.target.value}})});
 $("cxA").onchange=e=>setFx({c:{c1:unhex(e.target.value)}});$("cxB").onchange=e=>setFx({c:{c2:unhex(e.target.value)}});
 $("mvBeats").addEventListener("click",e=>{const b=+e.target.dataset.b;if(b)setFx({m:{b}})});
 // Sliders: send at most every 40 ms while dragging
@@ -969,7 +1052,7 @@ $("tap").addEventListener("pointerdown",e=>{
 document.querySelectorAll("[data-bpm]").forEach(b=>b.onclick=()=>{taps=[];setBpm(Math.round(bpm)+ +b.dataset.bpm,false)});
 // Picking a color ends the color effect, as it would hide it
 $("colors").addEventListener("click",e=>{if(e.target.dataset.k!==undefined)endHiding()});
-function endHiding(){if(fx.c.t&&fx.c.f&toMask(sel))setFx({c:{t:0}})}
+function endHiding(){if(fx.c.t&&meet(fx.c.f,toMask(sel)))setFx({c:{t:0}})}
 
 /* ---------- Scenes ---------- */
 function sceneColor(s){
@@ -1014,14 +1097,14 @@ function lum(h){const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59
 function padOk(p){return p.k==="scene"?scenes.some(s=>s.id===p.ref):p.k==="show"?shows.some(s=>s.id===p.ref&&lostSteps(s)<s.steps.length):p.k==="pal"?pals.some(s=>s.id===p.ref):true}
 function renderPads(){
   releaseAll();
-  $("noPads").style.display=pads.length?"none":"";$("padEdit").style.display=pads.length?"":"none";
-  if(!pads.length)padEditing=false;
+  $("noPads").style.display=pads.length?"none":"";$("padEdit").style.display=pads.length||subs.length?"":"none";
+  if(!pads.length&&!subs.length)padEditing=false;
   $("padAdd").style.display=padEditing||!pads.length?"":"none";$("padEdHelp").style.display=padEditing?"":"none";
   $("padEdit").textContent=t(padEditing?"padDone":"padEdit");$("padEdit").classList.toggle("grow",!padEditing);
   $("padGrid").classList.toggle("edit",padEditing);
   $("padGrid").innerHTML=pads.map(p=>{const c=PAD_COLS.includes(p.color)?p.color:PAD_COLS[5];
     return `<button class="pad ${p.hold?"hold":""} ${padOk(p)?"":"gone"}" data-id="${esc(p.id)}" style="--c:${c};--t:${lum(c)>140?"#000":"#fff"}"><span>${esc(p.name)}</span><small>${p.k==="scene"?"▦":p.k==="show"?"▶":p.k==="pal"?"◆":"✦"}${p.hold?" "+t("padHold"):""}</small></button>`}).join("");
-  updPads();
+  updPads();renderSubs();
 }
 function updPads(){document.querySelectorAll("#padGrid .pad").forEach(e=>{const on=!padEditing&&lit.includes(e.dataset.id);e.classList.toggle("lit",on);e.setAttribute("aria-pressed",on)})}
 function release(pid){const h=down.get(pid);if(!h)return;down.delete(pid);clearInterval(h.timer);h.el.classList.remove("down");send({c:"pad",id:h.id,down:false})}
@@ -1054,7 +1137,7 @@ const pdLights=()=>cfg.fixtures.map((f,k)=>k).filter(f=>["dimmer","red","green",
 function pdFixtures(k){return k==="move"?pdMoves():k==="color"?pdLights().filter(hasRgb):pdLights()}
 function pdWhats(){
   const g=[["scene",t("tabScenes"),scenes.map(s=>[s.id,s.name])],["show",t("tabShows"),shows.map(s=>[s.id,s.name])],
-    ["pal",t("palPos"),pals.filter(p=>p.k==="pos").map(p=>[p.id,p.name])],["pal",t("palCol"),pals.filter(p=>p.k==="color").map(p=>[p.id,p.name])],
+    ...PARTS.map(k=>["pal",palTitle(k),pals.filter(p=>p.k===k).map(p=>[p.id,p.name])]),
     ["move",t("moves"),pdMoves().length?t("moveNames").map((n,k)=>[k+1,n]):[]],
     ["color",t("colorFx"),pdFixtures("color").length?t("colorFxNames").map((n,k)=>[k+1,n]):[]],
     ["dim",t("dimFx"),t("dimFxNames").map((n,k)=>[k+1,n]).filter(x=>pdLights().length>(x[0]===2?0:1))]];
@@ -1093,6 +1176,16 @@ function nearCol(rgb){
   const dist=c=>{const n=parseInt(c.slice(1),16),d=Math.abs(h([n>>16,n>>8&255,n&255])-x);return Math.min(d,6-d)};
   return PAD_COLS.slice(0,10).reduce((m,c)=>dist(c)<dist(m)?c:m);
 }
+// Buttons to choose the fixtures of a pad or a fader, 0 = all; chipMask() = the mask after a tap on one of them
+function fixChips(fixt,m){
+  return `<button data-f="-1" class="${m?"":"on"}">${t("all")}</button>`+groups.filter(g=>fixt.some(f=>inMask(g.f,f))).map(g=>{const x=toMask(fixt.filter(f=>inMask(g.f,f)));return `<button data-m="${x}" class="g ${m===x?"on":""}">${esc(g.name)}</button>`}).join("")+
+    fixt.map(f=>`<button data-f="${f}" class="${inMask(m,f)?"on":""}">${esc(cfg.fixtures[f].name||t("fixture")+" "+(f+1))}</button>`).join("");
+}
+function chipMask(e,old){
+  const {f,m}=e.target.dataset;if(m)return +m;if(f===undefined)return null;
+  if(+f<0)return 0;if(old>=NOFIX)old=0;
+  return inMask(old,+f)?old-2**f:old+2**f;
+}
 function renderPd(){
   const seg=(a,cur,f=x=>x)=>a.map(x=>`<button data-v="${x}" class="${x===cur?"act":""}">${f(x)}</button>`).join(""),show=(id,on)=>$(id).style.display=on?"":"none";
   const isFx=!!pd.fx,mv=pd.k==="move",pl=pd.k==="pal"&&pals.find(p=>p.id===pd.ref),x=isFx?pdFx():pd,fixt=isFx?pdFixtures(pd.k):pl?palFix(pl):[],w=pdWhats(),cur=pdVal();
@@ -1106,10 +1199,10 @@ function renderPd(){
   show("pdSizeF",mv);if(mv){$("pdSize").value=x.s;$("pdSizeO").textContent=x.s+"%"}
   show("pdBeatsF",isFx);if(isFx){$("pdBeatsL").textContent=mv?mvBeatsL(x.t):t(pd.k==="dim"?"dxBeats":"cxBeats")[x.t-1];$("pdBeats").innerHTML=seg(mv?MV_BEATS:CX_BEATS,x.b)}
   show("pdFixF",fixt.length>1);
-  $("pdFix").innerHTML=`<button data-f="-1" class="${x.f?"":"on"}">${t("all")}</button>`+groups.filter(g=>fixt.some(f=>g.f>>f&1)).map(g=>{const m=toMask(fixt.filter(f=>g.f>>f&1));return `<button data-m="${m}" class="g ${x.f===m?"on":""}">${esc(g.name)}</button>`}).join("")+fixt.map(f=>`<button data-f="${f}" class="${x.f>>f&1?"on":""}">${esc(cfg.fixtures[f].name||t("fixture")+" "+(f+1))}</button>`).join("");
-  const n=isFx?(x.f?fixt.filter(f=>x.f>>f&1):fixt).length:0,l=PD_L[pd.k];
-  show("pdPhF",isFx&&hasPhase(l,x.t,n));show("pdRF",isFx&&hasRev(l,x.t,n));show("pdColsF",pd.k==="color"&&x.t===4);
-  if(isFx){const p=x.p??(l==="c"?360:0);$("pdPh").value=p;$("pdPhO").textContent=phaseText(p);$("pdRev").checked=!!x.r}
+  $("pdFix").innerHTML=fixChips(fixt,x.f);
+  const n=isFx?(x.f?fixt.filter(f=>inMask(x.f,f)):fixt).length:0,l=PD_L[pd.k];
+  show("pdPhF",isFx&&hasPhase(l,x.t,n));show("pdRF",isFx&&hasRev(l,x.t,n));show("pdWF",isFx&&hasOrder(l,n));show("pdColsF",pd.k==="color"&&x.t===4);
+  if(isFx){const p=x.p??(l==="c"?360:0);$("pdPh").value=p;$("pdPhO").textContent=phaseText(p);$("pdRev").checked=!!x.r;$("pdW").innerHTML=orderOpts();$("pdW").value=x.w||0}
   if(pd.k==="color"){$("pdA").value=hex(x.c1??0xff0000);$("pdB").value=hex(x.c2??255)}
   const i=pads.findIndex(p=>p.id===pd.id);
   show("pdL",!pd._new);show("pdR",!pd._new);show("pdDel",!pd._new);$("pdL").disabled=i<=0;$("pdR").disabled=i>=pads.length-1;
@@ -1122,9 +1215,9 @@ $("pdFade").onclick=e=>{const v=e.target.dataset.v;if(v){pd.fade=v*1000;renderPd
 $("pdBeats").onclick=e=>{const v=e.target.dataset.v;if(v){pdFx().b=+v;renderPd()}};
 $("pdSize").oninput=e=>{pd.fx.m.s=+e.target.value;$("pdSizeO").textContent=pd.fx.m.s+"%"};
 $("pdPh").oninput=e=>{pdFx().p=+e.target.value;$("pdPhO").textContent=phaseText(pdFx().p)};
-$("pdRev").onchange=e=>{pdFx().r=e.target.checked};
+$("pdRev").onchange=e=>{pdFx().r=e.target.checked};$("pdW").onchange=e=>{pdFx().w=+e.target.value};
 $("pdA").onchange=e=>{pdFx().c1=unhex(e.target.value)};$("pdB").onchange=e=>{pdFx().c2=unhex(e.target.value)};
-$("pdFix").onclick=e=>{const {f,m}=e.target.dataset,x=pd.fx?pdFx():pd;if(m){x.f=+m;return renderPd()}if(f===undefined)return;x.f=+f<0?0:x.f^1<<f;renderPd()};
+$("pdFix").onclick=e=>{const x=pd.fx?pdFx():pd,m=chipMask(e,x.f||0);if(m!==null){x.f=m;renderPd()}};
 async function savePads(list){await post("/api/pads",list);pads=list;renderPads()}
 const pdMove=d=>async()=>{
   const a=[...pads],i=a.findIndex(p=>p.id===pd.id),j=i+d;if(i<0||j<0||j>=a.length)return;
@@ -1138,6 +1231,53 @@ $("pdSave").onclick=async()=>{
 };
 $("pdClose").onclick=closePad;
 $("pdSheet").addEventListener("click",e=>{if(e.target===$("pdSheet"))closePad()});
+
+/* ---------- Faders (the firmware mixes them; keys as in its parseSubs) ---------- */
+const MAXSUBS=16,pct=v=>Math.round((v??0)/2.55),subScene=u=>scenes.find(x=>x.id===u.ref);
+let sb=null,sbNamed=false,subQ={},subLocal=0;   // sb: the fader open in the editor
+function renderSubs(){
+  $("noSubs").style.display=subs.length?"none":"";$("subAdd").style.display=padEditing||!subs.length?"":"none";
+  $("subList").innerHTML=subs.map(u=>{const gone=u.k==="scene"&&!subScene(u);
+    return `<div class="fd" data-id="${esc(u.id)}"><div class="row"><b class="grow">${u.k==="scene"?"▦":"☀"} ${esc(u.name)}</b><span class="mut">${gone?t("padLost"):""}</span><output></output>${padEditing?`<button class="b s" data-ed="1">✎</button>`:""}</div><input type="range" class="big" min="0" max="255" aria-label="${esc(u.name)}" ${gone||padEditing?"disabled":""}></div>`}).join("");
+  updSubs();
+}
+function updSubs(){
+  if(Date.now()-subLocal<500){clearTimeout(updSubs.t);updSubs.t=setTimeout(updSubs,600)}   // the slider is ahead of what the ESP32 says
+  document.querySelectorAll("#subList .fd").forEach((e,k)=>{
+    const i=e.querySelector("input"),v=subL[k]??(subs[k]&&subs[k].k==="scene"?0:255);
+    if(!i._drag&&Date.now()-subLocal>=500)i.value=v;
+    e.querySelector("output").textContent=pct(+i.value)+"%";
+  });
+}
+$("subList").addEventListener("input",e=>{const id=e.target.closest(".fd").dataset.id;e.target._drag=true;subLocal=Date.now();subQ[id]=+e.target.value;e.target.closest(".fd").querySelector("output").textContent=pct(+e.target.value)+"%"});
+$("subList").addEventListener("change",e=>{e.target._drag=false;subLocal=Date.now()});
+setInterval(()=>{if(Object.keys(subQ).length){send({c:"sub",v:subQ});subQ={}}},40);
+$("subList").addEventListener("click",e=>{if(e.target.dataset.ed)openSub(subs.find(u=>u.id===e.target.closest(".fd").dataset.id))});
+$("subAdd").onclick=()=>{if(subs.length>=MAXSUBS)return toast(t("maxSubs",MAXSUBS));openSub(null)};
+function openSub(u){
+  sb=u?{...u}:{id:uid(),name:"",k:scenes.length?"scene":"group",ref:scenes.length?scenes[0].id:"",f:0,_new:true};sbNamed=!!u;
+  sbAuto();renderSb();$("sbSheet").classList.add("on");
+}
+function sbAuto(){if(!sbNamed)sb.name=sb.k==="scene"?(subScene(sb)||{name:""}).name:sb.f?fixNames(sb.f).slice(0,40):t("all");$("sbName").value=sb.name}
+function closeSub(){$("sbSheet").classList.remove("on");sb=null}
+function renderSb(){
+  const lost=sb.k==="scene"&&!subScene(sb),i=subs.findIndex(u=>u.id===sb.id);
+  $("sbTitle").textContent=t(sb._new?"subNew":"subChange");
+  $("sbWhat").innerHTML=(lost?`<option value="scene:">${t("padLost")}</option>`:"")+`<option value="group:">${t("subGroup")}</option>`+(scenes.length?`<optgroup label="${esc(t("tabScenes"))}">${scenes.map(s=>`<option value="scene:${esc(s.id)}">${esc(s.name)}</option>`).join("")}</optgroup>`:"");
+  $("sbWhat").value=sb.k==="group"?"group:":lost?"scene:":"scene:"+sb.ref;
+  $("sbHelp").textContent=t("subHelp")[sb.k==="scene"?0:1];
+  $("sbFixF").style.display=sb.k==="group"&&cfg.fixtures.length>1?"":"none";$("sbFix").innerHTML=fixChips(cfg.fixtures.map((f,k)=>k),sb.f);
+  for(const x of ["sbL","sbR","sbDel"])$(x).style.display=sb._new?"none":"";$("sbL").disabled=i<=0;$("sbR").disabled=i>=subs.length-1;
+}
+$("sbWhat").onchange=e=>{const v=e.target.value,i=v.indexOf(":");sb.k=v.slice(0,i);sb.ref=v.slice(i+1);sbAuto();renderSb()};
+$("sbName").oninput=e=>{sb.name=e.target.value;sbNamed=!!sb.name};
+$("sbFix").onclick=e=>{const m=chipMask(e,sb.f||0);if(m!==null){sb.f=m;sbAuto();renderSb()}};
+async function saveSubs(a){await post("/api/subs",a);const l=Object.fromEntries(subs.map((u,k)=>[u.id,subL[k]]));subs=a;subL=a.map(u=>l[u.id]??(u.k==="scene"?0:255));renderPads()}
+$("sbSave").onclick=async()=>{const {_new,...u}=sb;u.name=u.name.trim()||t("subNew");if(u.k==="scene")u.f=0;await saveSubs(_new?[...subs,u]:subs.map(x=>x.id===u.id?u:x));toast(t("saved"));closeSub()};
+$("sbDel").onclick=async()=>{if(!confirm(t("confirmDel",sb.name)))return;const id=sb.id;await saveSubs(subs.filter(u=>u.id!==id));closeSub()};
+const sbMove=d=>async()=>{const a=[...subs],i=a.findIndex(u=>u.id===sb.id),j=i+d;if(i<0||j<0||j>=a.length)return;a.splice(j,0,a.splice(i,1)[0]);await saveSubs(a);if(sb)renderSb()};
+$("sbL").onclick=sbMove(-1);$("sbR").onclick=sbMove(1);
+$("sbClose").onclick=closeSub;$("sbSheet").addEventListener("click",e=>{if(e.target===$("sbSheet"))closeSub()});
 
 /* ---------- Shows ---------- */
 function showDur(sh){return sh.steps.reduce((a,s)=>a+s.fade+s.hold,0)/1000}
@@ -1225,7 +1365,7 @@ function renderSettings(){
   </div>`).join("");
   $("cAuto").innerHTML=`<option value="">${t("none")}</option><option value="@last" ${ed.autoplay==="@last"?"selected":""}>${t("lastState")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===ed.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
   $("cApS").value=ed.apSsid;$("cApP").value=ed.apPass;$("cStS").value=ed.staSsid;$("cStP").value=ed.staPass;$("cHost").value=ed.host;
-  $("cArt").checked=ed.artnet;$("cLed").checked=ed.led!==false;$("ledHelp").textContent=t(info.chip==="esp32"?"ledHelp1":"ledHelp3");$("cUni").value=ed.artnetUni;
+  $("cArt").checked=ed.artnet;$("cLed").checked=ed.led!==false;$("ledHelp").textContent=t("ledHelp");$("cUni").value=ed.artnetUni;$("cSacn").checked=!!ed.sacn;$("cSUni").value=ed.sacnUni||1;
   $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");
   $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;renderStat();
 }
@@ -1301,7 +1441,7 @@ function copyCh(ch){return JSON.parse(JSON.stringify(ch))}
 function ranges(o){const r={};for(const k of ["panDeg","tiltDeg"])if(o[k])r[k]=o[k];return r}
 function addFixture(name,src){   // src: a fixture or a type
   const ch=src.channels;
-  if(ed.fixtures.length>=16)return toast(t("max16"));
+  if(ed.fixtures.length>=MAXFIX)return toast(t("maxFix",MAXFIX));
   const start=nextAddr(ch.length);if(!start)return toast(t("noAddr"));
   const used=x=>ed.fixtures.some(f=>f.name===x);
   let n=name,k=2;if(used(n)||used(name+" 1"))do n=`${name} ${k++}`;while(used(n));
@@ -1363,11 +1503,16 @@ function qxChannel(c){
   else if(/^((red|green|blue)[ -]*)?lasers?([ -]*(on|off|dimmer|dimming|intensity|on ?\/ ?off|source on|red|green|blue|\d))?$/i.test(name.replace(":","")))type="laser";
   else if((m=/^Intensity(Red|Green|Blue|White|Amber|UV)$/.exec(P)))type=QX_COL[m[1]];
   else if(/^Intensity(Master)?Dimmer$/.test(P))type="dimmer";
-  else if(P==="ShutterStrobeSlowFast"||P==="ShutterStrobeFastSlow"||group==="Shutter")type=/iris/i.test(name)?"generic":"strobe";
+  else if(P==="ShutterStrobeSlowFast"||P==="ShutterStrobeFastSlow"||group==="Shutter")type=/iris/i.test(name)||/^ShutterIris/.test(P)?"iris":"strobe";
   else if(/^Speed(PanTilt|Pan|Tilt)/.test(P)||group==="Speed"&&/pan|tilt|p\s*\/\s*t|x\s*\/\s*y|movement|moving/i.test(name))type="speed";
   else if(!P&&group==="Intensity")type=QX_COL[col]||(!col||col==="Generic"?"dimmer":"generic");
   else if(!P&&group==="Colour"||P==="ColorWheel"||P==="ColorMacro")type="color";
-  else if(!P&&group==="Gobo"&&!/rot|index|speed|shake/i.test(name)||P==="GoboWheel"||P==="GoboMacro")type="gobo";
+  else if(/^Beam(Focus|Zoom)/.test(P))type=/^BeamFocus/.test(P)?"focus":"zoom";
+  else if(/^ShutterIris/.test(P))type="iris";
+  else if(/^Gobo(Index|Shake)/.test(P)||!P&&group==="Gobo"&&/rot|index|speed|shake/i.test(name))type="goborot";
+  else if(P==="GoboWheel"||P==="GoboMacro"||!P&&group==="Gobo")type="gobo";
+  else if(/^Prism/.test(P)||group==="Prism")type=/^PrismRotation/.test(P)||/rot|index|speed/i.test(name)?"prismrot":"prism";
+  else if(!P&&(group==="Beam"||group==="Effect")&&/focus|zoom|iris|frost/i.test(name))type=/focus/i.test(name)?"focus":/zoom/i.test(name)?"zoom":/iris/i.test(name)?"iris":"frost";
   else if(group==="Maintenance"||group==="Effect")type="function";
   const own=c.getAttribute("Default"),light=["dimmer","laser",...Object.values(QX_COL)].includes(type);
   let def=type==="pan"||type==="tilt"?128:own===null&&/^Speed(PanTilt|Pan|Tilt)SlowFast$/.test(P)?255:light||own===null?0:Math.max(0,Math.min(255,Math.round(+own)||0)),open=0;
@@ -1391,6 +1536,7 @@ function parseQxf(text){
     let dims=0;
     const channels=ch.map(({open,...c})=>{
       if(c.type==="strobe"&&(rgb||has("dimmer")))c.def=open;               // without a dimmer or colors an open shutter would light up at once
+      else if(c.type==="strobe"&&open)c.hi=open;                           // so only Highlight opens it
       if(c.type==="dimmer"&&dims++&&rgb)c.def=255;                         // further dimmers (of segments) stay open, the first one is the main one
       return c;
     });
@@ -1427,8 +1573,9 @@ $("qxModes").addEventListener("click",e=>{
 function readForm(){
   ed.autoplay=$("cAuto").value;ed.apSsid=$("cApS").value;ed.apPass=$("cApP").value;ed.staSsid=$("cStS").value;ed.staPass=$("cStP").value;ed.host=$("cHost").value;
   ed.artnet=$("cArt").checked;ed.led=$("cLed").checked;ed.artnetUni=Math.max(0,Math.min(32767,Math.round(+$("cUni").value)||0));
+  ed.sacn=$("cSacn").checked;ed.sacnUni=Math.max(1,Math.min(63999,Math.round(+$("cSUni").value)||1));
 }
-["cAuto","cApS","cApP","cStS","cStP","cHost","cArt","cUni","cLed"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,readForm)));
+["cAuto","cApS","cApP","cStS","cStP","cHost","cArt","cUni","cSacn","cSUni","cLed"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,readForm)));
 const bytes=x=>new Blob([x]).size;
 $("cSave").onclick=async()=>{
   readForm();
@@ -1438,7 +1585,7 @@ $("cSave").onclick=async()=>{
   if(c.apPass&&(c.apPass.length<8||bytes(c.apPass)>63))return toast(t("pass8"));
   if(bytes(c.apSsid)>32||bytes(c.staSsid)>32)return toast(t("ssid32"));
   if(c.fixtures.reduce((a,f)=>a+f.channels.length,0)>512)return toast(t("max512"));
-  if(bytes(JSON.stringify(c))>60000)return toast(t("tooBig"));   // the firmware refuses larger uploads
+  if(bytes(JSON.stringify(c))>(info.maxBody||60000))return toast(t("tooBig"));   // the firmware refuses larger uploads
   const b=$("cSave"),map=Array.from({length:fixN},(x,k)=>fixMap.indexOf(k));
   let j,run=null;b.disabled=true;
   try{
@@ -1455,7 +1602,7 @@ $("cSave").onclick=async()=>{
   toast(j.restart?t("restarting"):t("settingsSaved"));
 };
 $("exp").onclick=()=>{
-  const blob=new Blob([JSON.stringify({config:cfg,scenes,shows,pads,pals,groups},null,1)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({config:cfg,scenes,shows,pads,pals,groups,subs},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`beampad-${new Date().toISOString().slice(0,10)}.json`;a.click();
 };
 $("impB").onclick=()=>$("imp").click();
@@ -1463,7 +1610,7 @@ $("imp").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   e.target.value="";
   let d;try{d=JSON.parse(await f.text())}catch(x){}
-  const lists=["groups","pals","scenes","shows","pads"];
+  const lists=["groups","pals","scenes","shows","pads","subs"];
   if(!d||typeof d!=="object"||!(d.config||d.scenes)||d.config&&!(Array.isArray(d.config.fixtures)&&d.config.fixtures.length)||lists.some(k=>d[k]&&!Array.isArray(d[k])))return toast(t("badFile"));
   if(!confirm(t("confirmImport")))return;
   try{
@@ -1530,12 +1677,12 @@ function renderStat(){
     ${li(t("stSta"),s.sta?`${s.sta.ssid} · ${s.sta.ip} · ${sigText(s.sta.rssi)}`:t("stNo"))}
     ${li(t("stAp"),`${s.ap.ip} · ${t("stPhones",ph.length)}${ph.length?` (${ph.map(dbm).join(", ")})`:""}`)}
     ${li(t("stCh"),s.ap.ch)}${li(t("stWs"),s.ws)}
-    ${li(t("stDmx"),t("stFps",s.dmx)+(s.art?" · Art-Net":""))}
+    ${li(t("stDmx"),t("stFps",s.dmx)+(s.art?" · "+(s.src||"Art-Net"):""))}
     ${li(t("stHeap"),`${kb(s.heap)} / ${kb(s.heapSize)} · ${t("stLeast",kb(s.heapMin))}`)}
     ${li(t("stFs"),`${kb(s.fs)} / ${kb(s.fsSize)}`)}
     ${li(t("stReset"),t("stResetN")[s.reset]||s.reset)}
     ${li(t("stChip"),`${s.model} · ${s.mhz} MHz`)}
-    ${has?`<p class="mut" style="margin-bottom:0">${t("stHelp")}${info.chip==="esp32"?" "+t("stRough"):""}</p>`:""}`;
+    ${has?`<p class="mut" style="margin-bottom:0">${t("stHelp")}</p>`:""}`;
   $("stCard").style.display="";
 }
 async function loadStat(){
@@ -1555,7 +1702,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.t==="pads"){padEditing=false;renderPads()}else releaseAll();
   window.scrollTo(0,0);
 });
-function renderAll(){renderLive();renderPads();renderFx();renderScenes();renderShows();renderSettings();updStatus()}
+function renderAll(){renderLive();renderHl();renderPads();renderFx();renderScenes();renderShows();renderSettings();updStatus()}
 
 applyI18n();
 load().then(connect).catch(()=>{toast(t("noConn"));setTimeout(()=>location.reload(),3000)});

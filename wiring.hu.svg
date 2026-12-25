@@ -12,7 +12,6 @@
   <!-- ESP32 -->
   <rect x="200" y="120" width="230" height="360" rx="12" fill="#1f3b63" stroke="#0d1f36" stroke-width="2"/>
   <text x="315" y="152" text-anchor="middle" fill="#fff" font-weight="bold" font-size="18">ESP32-S3</text>
-  <text x="315" y="172" text-anchor="middle" fill="#cfe0ff" font-size="13">(vagy sima ESP32 DevKit)</text>
   <g fill="#fff" font-size="15">
     <circle cx="430" cy="220" r="7" fill="#f2c94c"/><text x="415" y="225" text-anchor="end">3V3</text>
     <circle cx="430" cy="270" r="7" fill="#f2c94c"/><text x="415" y="275" text-anchor="end">GND</text>

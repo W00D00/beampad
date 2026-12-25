@@ -6,22 +6,25 @@
 
 <img src="docs/img/en-live.jpg" width="200" alt="Live control"> <img src="docs/img/en-pads.jpg" width="200" alt="Pads"> <img src="docs/img/en-effects.jpg" width="200" alt="Effects"> <img src="docs/img/en-shows.jpg" width="200" alt="Shows">
 
-It is a general DMX controller for up to 16 fixtures, and at its best with moving heads.
+It is a general DMX controller for up to 48 fixtures on one DMX universe, and at its best with moving heads.
 
 ## What it can do
 
 **Live control**
 - Pan/tilt touch pad (16-bit if the fixture has fine channels), dimmer, color buttons and a slider for every channel
 - **Pads**: big colored buttons for scenes, shows, effects and palettes; they stay on, or work only while you hold them
-- **Palettes**: save just a position or just a color; scenes made with a palette follow it when you change it
+- **Highlight and Locate**: one tap turns the selected lamp white and everything else dark, and brings its head to the middle; made for setting up a stage
+- **Faders**: blend scenes into each other by hand (the brighter one wins, HTP), or dim a group of lamps
+- **Palettes**: save just a position, a color, a gobo, a focus or a prism; scenes made with a palette follow it when you change it
 - **Groups and fans**: select several fixtures with one tap, and spread their beams or colors evenly
 - Blackout (without moving the head), Stop, laser button, master dimmer and master speed
 
 **Effects**, timed by **tap tempo** or a BPM you set
-- Movement: circle, figure 8, wave, sweep, random
+- Movement: circle, figure 8, triangle, square, ellipse, wave, sweep, random
 - Color: rainbow, color steps, random colors, two colors swapping
 - Brightness: chase, pulse, wave
 - A movement, a color and a brightness effect **run side by side**, each on its own fixtures, with adjustable size, speed, direction and delay between the fixtures
+- **Order of the lamps**: one after another, mirrored from the middle outwards, odd and even, or in pairs
 
 **Scenes and shows**
 - Scenes with fade (0–5 s); they store the running effects too
@@ -34,12 +37,12 @@ It is a general DMX controller for up to 16 fixtures, and at its best with movin
 - **Reverse and limit pan/tilt** per fixture, for lamps that hang upside down or must not point somewhere
 
 **System**
-- **Art-Net input**: QLC+ can control the fixtures over WiFi
+- **Art-Net and sACN (E1.31) input**: QLC+, a lighting desk or other software can control the fixtures over the network
 - Firmware update over WiFi, backup and restore (.json), several phones, tablets and computers at once
 - Status light on the board, ESP32 status in Settings (temperature, WiFi signal, memory)
 - English and Hungarian; **other languages need only a language file** ([how to translate](docs/manual.md#16-language-and-translation))
 
-**What it does not do:** no sound-to-light (you tap the tempo), no physical buttons or faders, no MIDI or OSC, one DMX universe (512 channels), at most 16 fixtures with 32 channels each.
+**What it does not do:** no sound-to-light (you tap the tempo), no physical buttons or faders, no MIDI or OSC, one DMX universe (512 channels), at most 48 fixtures with 32 channels each.
 
 **Every feature in detail, with pictures: [user manual](docs/manual.md) ([PDF](docs/manual.pdf)).**
 
@@ -55,7 +58,7 @@ The channel map can be edited freely in Settings for other fixtures. Set the fix
 
 | # | Part | Notes |
 |---|------|-------|
-| 1 | **ESP32-S3-DevKitC-1 N16R8** (16 MB flash, 8 MB PSRAM) | A classic ESP32 (WROOM-32 DevKit) also works with the same pins |
+| 1 | **ESP32-S3-DevKitC-1 N16R8** (16 MB flash, 8 MB PSRAM) | It must be an ESP32-S3. The classic ESP32 is supported only up to version 1.18.0 |
 | 2 | **MAX3485 TTL-to-RS485 module, 3.3 V** | Must be a 3.3 V part. The 5 V MAX485 modules are not reliable at 3.3 V |
 | 3 | **XLR socket, female, 3-pin** (e.g. Neutrik NC3FD-L-1) | 5-pin XLR also works, pins 1–3 are the same |
 | 4 | 120 Ω resistor, 0.25 W (any tolerance) + a **male** XLR plug | Terminator, only if needed |
@@ -91,7 +94,7 @@ See **[wiring.svg](wiring.svg)**.
 - **External 5 V:** +5 V → the **5Vin** pin, GND → **GND**. Never connect 5 V to the 3V3 pin. Disconnect the external supply while the board is plugged into a computer.
 - **Built-in AC-DC module:** insulate the mains side properly, use strain relief and a small fuse (e.g. 0.5 A slow).
 
-**DMX chain:** BeamPad → DMX cable → fixture 1 DMX IN → fixture 1 DMX OUT → fixture 2 DMX IN → … BeamPad handles up to 16 fixtures (a DMX line itself allows 32 devices). A 120 Ω terminator (soldered between pins 2 and 3 of a male XLR plug) goes into the DMX OUT of the last fixture. With one fixture and a short cable it is usually not needed.
+**DMX chain:** BeamPad → DMX cable → fixture 1 DMX IN → fixture 1 DMX OUT → fixture 2 DMX IN → … BeamPad handles up to 48 fixtures, but one DMX line can carry only 32 devices: with more, use a DMX splitter. A 120 Ω terminator (soldered between pins 2 and 3 of a male XLR plug) goes into the DMX OUT of the last fixture. With one fixture and a short cable it is usually not needed.
 
 > If the fixture does not respond: on EN/RXD/TXD modules make sure GPIO17 goes to **RXD**, then try **swapping A and B**. Module makers do not label these consistently.
 
@@ -145,16 +148,18 @@ Open the **Library Manager** (third icon, books) and install these three:
 
 ### 3.5 Board settings (Tools menu)
 
-| Setting | ESP32-S3 (N16R8) | Classic ESP32 (WROOM-32) |
-|---------|------------------|--------------------------|
-| Board | **ESP32S3 Dev Module** | **ESP32 Dev Module** |
-| Flash Size | **16MB (128Mb)** | 4MB (default) |
-| PSRAM | **OPI PSRAM** | – |
-| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
-| USB CDC On Boot | **Disabled** | – |
-| Everything else | default | default |
+| Setting | ESP32-S3 (N16R8) |
+|---------|------------------|
+| Board | **ESP32S3 Dev Module** |
+| Flash Size | **16MB (128Mb)** |
+| PSRAM | **OPI PSRAM** |
+| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
+| USB CDC On Boot | **Disabled** |
+| Everything else | default |
 
 ⚠️ The **Partition Scheme** matters: without it scenes and settings are not saved.
+
+**Many fixtures?** *Minimal SPIFFS* has room for roughly 30 scenes with 48 fixtures of 10 channels, or for hundreds with a few fixtures. For a big rig choose **8M with spiffs (3MB APP/1.5MB SPIFFS)** instead, which holds about ten times as much. Changing the partition scheme works only over USB and **erases everything saved**, so download a backup in Settings first and restore it afterwards. Updates over WiFi work with both and do not change the scheme.
 
 ### 3.6 Upload
 1. If the ESP32 has an external 5 V supply, **disconnect it** while uploading.
@@ -174,7 +179,7 @@ Open the **Library Manager** (third icon, books) and install these three:
 
 All you need is a browser on a phone, tablet or computer, no cable and no Arduino IDE. If the ESP32 runs a version older than 1.7.0, update it once over USB first (3.4–3.6).
 
-1. **Download the file** while you have internet, from the [latest release](https://github.com/W00D00/beampad/releases/latest): `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32. They are also in the zip, in the `firmware` folder. Do not unpack or open the `.bin` itself. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
+1. **Download the file** while you have internet, from the [latest release](https://github.com/W00D00/beampad/releases/latest): `beampad-X.Y.Z-esp32s3.bin`. It is also in the zip, in the `firmware` folder. Do not unpack or open the `.bin` itself. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
 2. **Join the `BeamPad` WiFi** (default password `beampad123`). If it says there is no internet, stay connected. If the ESP32 is on your home WiFi too, you can stay on that instead.
 3. **Open the web app** in the browser: **http://192.168.4.1** (on the home WiFi: **http://beampad.local**).
 4. Go to the **Settings** tab and scroll down to **Firmware update**.
@@ -186,7 +191,7 @@ All you need is a browser on a phone, tablet or computer, no cable and no Arduin
 | Message | What to do |
 |---------|------------|
 | “This is not a BeamPad firmware file (.bin)” | You picked another file, such as the zip. Choose the `.bin` file. |
-| “This file is for …, but your board is …” | Use the other `.bin` file (`esp32` instead of `esp32s3`, or the other way round). |
+| “This file is for …, but your board is …” | BeamPad files are made for the ESP32-S3 from version 1.19.0 on. A classic ESP32 stays on 1.18.0. |
 | “The ESP32 does not answer” | Join the BeamPad WiFi again and reload the page. |
 | There is no *Firmware update* section | A version older than 1.7.0 is running: update once over USB. |
 
@@ -240,6 +245,7 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 | UI works but the fixture does not react | On EN/RXD/TXD modules GPIO17 must go to **RXD**; swap A and B; does the fixture's DMX address match the start address; is the fixture in DMX mode (d512, not auto/sound) |
 | The ESP32 is hot | Check *Settings → ESP32 status*. Above 85 °C take it out of its closed box or give it more air |
 | It restarts by itself | See *Last start* in *Settings → ESP32 status*; “low voltage” means a weak charger or USB cable |
+| “Not saved: the storage of the ESP32 is full” | Delete scenes you do not need, or choose a larger partition scheme (3.5) |
 | Fixture flickers | 120 Ω terminator at the end of the chain; use proper DMX or microphone cable |
 | Wrong channel moves | Fix the channel map in Settings |
 | The head moves the wrong way | *Settings → Fixtures*: tick *Reverse pan* or *Reverse tilt* |

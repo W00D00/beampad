@@ -6,22 +6,25 @@
 
 <img src="docs/img/hu-live.jpg" width="200" alt="Élő vezérlés"> <img src="docs/img/hu-pads.jpg" width="200" alt="Gyorsgombok"> <img src="docs/img/hu-effects.jpg" width="200" alt="Effektek"> <img src="docs/img/hu-shows.jpg" width="200" alt="Show-k">
 
-Általános DMX vezérlő, legfeljebb 16 lámpához, és a mozgófejes lámpákkal a legerősebb.
+Általános DMX vezérlő, legfeljebb 48 lámpához egy DMX univerzumon, és a mozgófejes lámpákkal a legerősebb.
 
 ## Mit tud
 
 **Élő vezérlés**
 - pan/tilt érintőpad (16 bites, ha a lámpának van finom csatornája), fényerő, színgombok, és minden csatorna külön csúszkán
 - **gyorsgombok**: nagy, színes gombok jelenetekhez, show-khoz, effektekhez és palettákhoz; bekapcsolva maradnak, vagy csak nyomva tartva működnek
-- **paletták**: csak egy pozíciót vagy csak egy színt mentesz el; a palettával készült jelenetek követik, ha megváltoztatod
+- **Highlight és Locate**: egy nyomásra a kijelölt lámpa fehéren világít, minden más elsötétül, a feje pedig középre áll; színpad beállításához
+- **faderek**: jeleneteket úsztatsz át egymásba kézzel (az erősebb fény érvényesül, HTP), vagy egy lámpacsoport fényerejét szabályozod
+- **paletták**: csak egy pozíciót, színt, gobót, fókuszt vagy prizmát mentesz el; a palettával készült jelenetek követik, ha megváltoztatod
 - **csoportok és legyező**: egy koppintással több lámpát jelölsz ki, és egyenletesen szétnyitod a fényüket vagy a színeiket
 - Sötét (a fej mozdítása nélkül), Stop, lézer gomb, fő fényerő és fő sebesség
 
 **Effektek**, **tap tempo** vagy beállított BPM szerint
-- mozgás: kör, nyolcas, hullám, pásztázás, véletlen
+- mozgás: kör, nyolcas, háromszög, négyszög, ellipszis, hullám, pásztázás, véletlen
 - szín: szivárvány, színléptetés, véletlen színek, két szín váltva
 - fényerő: futófény, pulzálás, hullám
 - egy mozgás, egy szín- és egy fényerőeffekt **egyszerre futhat**, mindegyik a saját lámpáin, állítható mérettel, sebességgel, iránnyal és a lámpák közötti eltolással
+- **a lámpák sorrendje**: egymás után, középről kifelé tükrözve, páros és páratlan, vagy kettesével
 
 **Jelenetek és show-k**
 - jelenetek áttűnéssel (0–5 mp), a futó effekteket is megőrzik
@@ -34,12 +37,12 @@
 - **pan/tilt irányfordítás és korlát** lámpánként, ha a lámpa fejjel lefelé lóg, vagy valahová nem világíthat
 
 **Rendszer**
-- **Art-Net bemenet**: a QLC+ is vezérelheti a lámpákat WiFi-n
+- **Art-Net és sACN (E1.31) bemenet**: a QLC+, egy fénypult vagy más program is vezérelheti a lámpákat hálózaton
 - programfrissítés WiFi-n, biztonsági mentés és visszatöltés (.json), több telefon, tablet és számítógép egyszerre
 - állapotjelző fény a panelen, az ESP32 állapota a Beállításokban (hőmérséklet, WiFi jelerősség, memória)
 - magyar és angol; **más nyelvhez csak egy nyelvi fájl kell** ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
 
-**Amit nem tud:** nincs hangvezérlés (az ütemet te koppintod be), nincsenek fizikai gombok és tolópotméterek, nincs MIDI és OSC, egy DMX univerzumot kezel (512 csatorna), és legfeljebb 16 lámpát, lámpánként 32 csatornával.
+**Amit nem tud:** nincs hangvezérlés (az ütemet te koppintod be), nincsenek fizikai gombok és tolópotméterek, nincs MIDI és OSC, egy DMX univerzumot kezel (512 csatorna), és legfeljebb 48 lámpát, lámpánként 32 csatornával.
 
 **Minden funkció részletes leírása, képekkel: [kézikönyv](docs/manual.hu.md) ([PDF](docs/manual.hu.pdf)).**
 
@@ -64,7 +67,7 @@ Az árak nettók, 2026. decemberi állapot szerint.
 | 5 | Táp: USB-C telefontöltő (5 V, min. 1 A), *vagy* beépíthető [HLK-5M05](https://www.hestore.hu/prod_10044995.html) / [HLK-10M05](https://www.hestore.hu/prod_10044998.html) | – | 0–1 800 Ft |
 | 6 | Műanyag doboz, vezetékek, csavarok | – | – |
 
-A sima ESP32 (WROOM-32 DevKit) is jó, ugyanezekkel a lábakkal.
+ESP32-S3 kell hozzá. A sima ESP32-t csak az 1.18.0-s verzióig támogatja.
 
 **Izolált modul (nem kötelező):** a fenti modul közvetlenül köti össze az ESP32-t a DMX vonallal, ezért egy hibás lámpa vagy két konnektor közti feszültségkülönbség tönkreteheti az ESP32-t. Egy galvanikusan leválasztott modul ettől megvédi. Több lámpánál, hosszú kábelnél vagy idegen helyszínen érdemes, egy otthoni lámpához nem szükséges. Ilyen a [TTL-RS485-ISO-M-3.3V](https://www.hestore.hu/prod_10043939.html). Ezen automatikus az adásirány, így a GPIO4-et nem kell bekötni. A BeamPaddel még nincs kipróbálva; a DMX-hez 250 kbit/s sebességet kell bírnia, ezt a termékoldala nem írja.
 
@@ -94,7 +97,7 @@ Lásd: **wiring.hu.svg**
 - **USB-töltővel (javasolt):** a töltő kábelét az S3 **„COM”** (vagy „UART”) feliratú USB-C aljzatába dugd.
 - **Beépített HLK tápmodullal:** a modul +5V kimenete az ESP32 **5V** lábára megy, a −V kimenete a **GND**-re. A 230 V-os oldalt a dobozban jól szigeteld el, tegyél bele kábelrögzítőt és egy kis biztosítékot (pl. 0,5 A lassú). Közben ne dugd az USB-t a számítógépbe, amíg a 230 V is rá van kötve.
 
-**DMX lánc:** ESP32 doboz → DMX kábel → 1. lámpa DMX IN → 1. lámpa DMX OUT → 2. lámpa DMX IN → … A lánc utolsó lámpájának DMX OUT aljzatába mehet a 120 Ω-os lezáró (egy XLR apa dugóban a 2-es és 3-as tű közé forrasztva). Egy lámpánál, rövid kábellel általában nem kell. A BeamPad legfeljebb 16 lámpát kezel (maga a DMX vonal 32 eszközt enged).
+**DMX lánc:** ESP32 doboz → DMX kábel → 1. lámpa DMX IN → 1. lámpa DMX OUT → 2. lámpa DMX IN → … A lánc utolsó lámpájának DMX OUT aljzatába mehet a 120 Ω-os lezáró (egy XLR apa dugóban a 2-es és 3-as tű közé forrasztva). Egy lámpánál, rövid kábellel általában nem kell. A BeamPad legfeljebb 48 lámpát kezel, de egy DMX vonalra csak 32 eszköz köthető: ennél többhöz DMX splitter kell.
 
 > Ha a lámpa egyáltalán nem reagál, **cseréld fel az A és B vezetéket**. A modulgyártók nem egységesen jelölik őket.
 
@@ -148,16 +151,18 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 
 ### 3.5 A panel beállítása (Tools menü)
 
-| Beállítás | ESP32-S3 (N16R8) | Sima ESP32 (WROOM-32) |
-|-----------|------------------|-----------------------|
-| Board | **ESP32S3 Dev Module** | **ESP32 Dev Module** |
-| Flash Size | **16MB (128Mb)** | 4MB (alapértelmezett) |
-| PSRAM | **OPI PSRAM** | – |
-| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
-| USB CDC On Boot | **Disabled** | – |
-| Minden más | alapértelmezett | alapértelmezett |
+| Beállítás | ESP32-S3 (N16R8) |
+|-----------|------------------|
+| Board | **ESP32S3 Dev Module** |
+| Flash Size | **16MB (128Mb)** |
+| PSRAM | **OPI PSRAM** |
+| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
+| USB CDC On Boot | **Disabled** |
+| Minden más | alapértelmezett |
 
 ⚠️ A **Partition Scheme** fontos: e nélkül a jelenetek és a beállítások nem mentődnek el.
+
+**Sok lámpád van?** A *Minimal SPIFFS* tárhelyén 48 darab 10 csatornás lámpával nagyjából 30 jelenet fér el, néhány lámpával több száz. Nagyobb rendszerhez válaszd helyette ezt: **8M with spiffs (3MB APP/1.5MB SPIFFS)**, ebben körülbelül tízszer annyi hely van. A partíció csak USB-n cserélhető, és **minden mentett adat elvész vele**, ezért előtte tölts le biztonsági mentést a Beállításokban, utána pedig töltsd vissza. A WiFi-s frissítés mindkettővel működik, és nem változtat a partíción.
 
 ### 3.6 Feltöltés
 1. Ha az ESP32-nek külső 5 V-os tápja is van, azt **húzd ki** a feltöltés idejére.
@@ -176,7 +181,7 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 
 Csak egy böngésző kell hozzá, telefonon, tableten vagy számítógépen. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
 
-1. **Töltsd le a fájlt** a [legújabb kiadásból](https://github.com/W00D00/beampad/releases/latest), amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. A zipben is benne vannak, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
+1. **Töltsd le a fájlt** a [legújabb kiadásból](https://github.com/W00D00/beampad/releases/latest), amíg van interneted. A `beampad-X.Y.Z-esp32s3.bin` kell. A zipben is benne van, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
 2. **Csatlakozz a `BeamPad` WiFi-re** (alapból `beampad123` a jelszava). Ha azt írja, hogy nincs internet, maradj csatlakozva. Ha az ESP32 az otthoni WiFi-n is rajta van, maradhatsz azon is.
 3. **Nyisd meg a felületet** a böngészőben: **http://192.168.4.1** (otthoni WiFi-n: **http://beampad.local**).
 4. Menj a **Beállítások** fülre, és görgess le a **Program frissítése** részhez.
@@ -188,7 +193,7 @@ Csak egy böngésző kell hozzá, telefonon, tableten vagy számítógépen. Ká
 | Üzenet | Mit tegyél |
 |--------|------------|
 | „Ez nem BeamPad frissítés (.bin)” | Nem a jó fájlt választottad, például a zipet. A `.bin` fájl kell. |
-| „Ez a fájl … laphoz való” | A másik `.bin` fájl kell (`esp32s3` helyett `esp32`, vagy fordítva). |
+| „Ez a fájl … laphoz való” | A BeamPad fájljai az 1.19.0-s verziótól ESP32-S3-ra készülnek. A sima ESP32 az 1.18.0-n marad. |
 | „Az ESP32 nem válaszol” | Csatlakozz újra a BeamPad WiFi-re, és töltsd újra az oldalt. |
 | Nincs *Program frissítése* rész | 1.7.0-nál régebbi verzió fut: egyszer USB-n kell frissíteni. |
 
@@ -240,6 +245,7 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 |-------|--------------|
 | Nem jelenik meg a BeamPad WiFi | Kap-e áramot a panel? A Serial Monitorban látszik-e az „AP:” sor? |
 | A felület betölt, de a lámpa nem reagál | EN/RXD/TXD feliratú modulon a GPIO17 az **RXD**-re menjen (ne a TXD-re); A és B felcserélése; a lámpa DMX címe egyezik-e a beállított kezdőcímmel; a lámpa DMX módban van-e (nem auto vagy zene módban) |
+| „Nincs mentve: betelt az ESP32 tárhelye” | Törölj felesleges jeleneteket, vagy válassz nagyobb partíciót (3.5) |
 | Melegszik az ESP32 | Nézd meg a *Beállítások → ESP32 állapota* részt. 85 °C fölött vedd ki a zárt dobozból, vagy engedj hozzá több levegőt |
 | Magától újraindul | Nézd meg az *Utolsó indulás* sort ugyanott; az „alacsony tápfeszültség” gyenge töltőre vagy USB-kábelre utal |
 | A lámpa remeg, villódzik | 120 Ω lezáró a lánc végére; jó minőségű (DMX vagy mikrofon) kábel |
