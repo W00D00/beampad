@@ -27,10 +27,12 @@ Verzió: 1.18.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md)
 
 ## 1. Első lépések
 
+A BeamPad bármilyen telefon, tablet vagy számítógép böngészőjében működik: iPhone, iPad, Android, Windows, Mac vagy Linux. Ahol a kézikönyv telefont ír, ott tablet és számítógép is ugyanúgy használható. Számítógépen az ujjad helyett az egeret használd.
+
 1. Dugd be az ESP32-t, és kapcsold be a lámpát. A lámpán a mód **d512** legyen, a cím pedig A001.
-2. A telefonon: *Beállítások → WiFi → BeamPad*. A jelszó alapból **beampad123**. Ha a telefon azt írja, hogy nincs internet, maradj csatlakozva.
+2. A telefon, tablet vagy számítógép WiFi-beállításaiban csatlakozz a **BeamPad** hálózathoz. A jelszó alapból **beampad123**. Ha azt írja, hogy nincs internet, maradj csatlakozva.
 3. Nyisd meg a böngészőben: **http://192.168.4.1**
-4. iPhone-on: Megosztás → **Főképernyőhöz adás**. Ettől kezdve ikonról indul, mint egy alkalmazás.
+4. Hogy később gyorsan elérd: iPhone-on és iPaden Megosztás → **Főképernyőhöz adás**, Androidon a böngésző menüjéből add a kezdőképernyőhöz, számítógépen pedig mentsd el könyvjelzőnek.
 5. Változtasd meg a jelszót a *Beállítások → WiFi* résznél, különben bárki vezérelheti a lámpát, aki ismeri az alap jelszót.
 
 A bal felső pötty zöld, ha a telefon kapcsolatban van az ESP32-vel. Lent hat fül van: *Élő, Gombok, Effektek, Jelenetek, Show-k, Beállítások*.
@@ -55,7 +57,7 @@ Az **Élő** fülön minden azonnal a lámpára megy.
 A *Gombok* fülön nagy gombok vannak, zene közbeni használatra. Nyomd meg az **Új gomb** gombot, és válaszd ki, mit indítson: jelenetet, show-t, mentett pozíciót vagy színt, mozgást, szín- vagy fényerőeffektet. Megadhatod a nevét, a színét, effektnél pedig mindent, amit az Effektek fülön is. Módosításhoz, áthelyezéshez vagy törléshez előbb a **Szerkesztés** gombot nyomd meg, így játék közben véletlenül semmi sem változik. Legfeljebb 48 gomb lehet, és a biztonsági mentésbe is bekerülnek.
 
 - *Bekapcsolva marad*: az első koppintás bekapcsolja, a második ki. Jelenetnél és show-nál a kikapcsolás azt jelenti, hogy a fény (a lézer is) kialszik és az effektek leállnak, a fej pedig ott marad, ahol van. Az világít a gombok közül, ami éppen megy.
-- *Nyomva tartva* (szaggatott keret): csak addig működik, amíg rajta van az ujjad, utána minden megy tovább, ahogy előtte, a futó show is. A nyomva tartott jelenet a fényt váltja, de a fejet nem mozdítja, ezért egy fehér jelenetből jó villanógomb lesz. Ha a telefon elveszti a kapcsolatot, az ESP32 kb. 2 másodpercen belül magától elengedi a gombot.
+- *Nyomva tartva* (szaggatott keret): csak addig működik, amíg az ujjaddal vagy az egérgombbal nyomva tartod, utána minden megy tovább, ahogy előtte, a futó show is. A nyomva tartott jelenet a fényt váltja, de a fejet nem mozdítja, ezért egy fehér jelenetből jó villanógomb lesz. Ha a telefon elveszti a kapcsolatot, az ESP32 kb. 2 másodpercen belül magától elengedi a gombot.
 - A mentett pozíció vagy szín addig marad, amíg mást nem választasz, a második koppintás nem kapcsolja ki.
 - Egy mozgás, egy szín- és egy fényerőeffekt egyszerre is mehet, egy jelenet tetején. Előbb a jelenetet indítsd: a jelenet a saját effektjeit hozza, vagy leállítja őket, ha effekt nélkül mentetted.
 - A nyomva tartós gombokkal gyorsan lehet villogtatni. A villogó fény fényérzékeny epilepsziásoknál rohamot válthat ki.

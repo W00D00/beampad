@@ -1,8 +1,8 @@
-# BeamPad – ESP32 DMX controller for your phone
+# BeamPad – ESP32 DMX controller in your browser
 
 🇭🇺 Magyarul: [README.hu.md](README.hu.md)
 
-**A standalone DMX light controller for a few cheap parts.** Scenes, shows and effects run on an ESP32, without a computer and even without the phone. You set everything up and play it live from your phone's browser, over the ESP32's own WiFi. No app store, no internet.
+**A standalone DMX light controller for a few cheap parts.** Scenes, shows and effects run on an ESP32, even with every other device switched off. You set everything up and play it live in a web browser on a **phone, tablet or computer** (iPhone, iPad, Android, Windows, Mac, Linux), over the ESP32's own WiFi. Nothing to install on them, no internet.
 
 <img src="docs/img/en-live.jpg" width="200" alt="Live control"> <img src="docs/img/en-pads.jpg" width="200" alt="Pads"> <img src="docs/img/en-effects.jpg" width="200" alt="Effects"> <img src="docs/img/en-shows.jpg" width="200" alt="Shows">
 
@@ -35,7 +35,7 @@ It is a general DMX controller for up to 16 fixtures, and at its best with movin
 
 **System**
 - **Art-Net input**: QLC+ can control the fixtures over WiFi
-- Firmware update over WiFi, backup and restore (.json), several phones at once
+- Firmware update over WiFi, backup and restore (.json), several phones, tablets and computers at once
 - Status light on the board, ESP32 status in Settings (temperature, WiFi signal, memory)
 - English and Hungarian; **other languages need only a language file** ([how to translate](docs/manual.md#16-language-and-translation))
 
@@ -172,7 +172,7 @@ Open the **Library Manager** (third icon, books) and install these three:
 
 **Uploading a `.bin` file over WiFi, from the browser (from version 1.7.0 on):**
 
-All you need is a browser on a computer or phone, no cable and no Arduino IDE. If the ESP32 runs a version older than 1.7.0, update it once over USB first (3.4–3.6).
+All you need is a browser on a phone, tablet or computer, no cable and no Arduino IDE. If the ESP32 runs a version older than 1.7.0, update it once over USB first (3.4–3.6).
 
 1. **Download the file** while you have internet, from the [latest release](https://github.com/W00D00/beampad/releases/latest): `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32. They are also in the zip, in the `firmware` folder. Do not unpack or open the `.bin` itself. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
 2. **Join the `BeamPad` WiFi** (default password `beampad123`). If it says there is no internet, stay connected. If the ESP32 is on your home WiFi too, you can stay on that instead.
@@ -214,11 +214,11 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 
 ---
 
-## 4. First use from a phone
+## 4. First use
 
-1. Join the **BeamPad** WiFi network. Password: **beampad123**. If the phone says “No internet connection”, stay connected anyway.
+1. On your phone, tablet or computer, join the **BeamPad** WiFi network. Password: **beampad123**. If it says “No internet connection”, stay connected anyway.
 2. Open **http://192.168.4.1** in the browser.
-3. iPhone: Share → **“Add to Home Screen”**. From then on it opens like an app.
+3. For quick access later: on an iPhone or iPad, Share → **“Add to Home Screen”**; on Android, add it to the home screen from the browser menu; on a computer, bookmark it.
 4. In **Settings**:
    - check the fixture's **start address**; it must match the DMX address set on the fixture (e.g. A001 = 1).
    - if a channel behaves differently than listed, fix its name and type here.

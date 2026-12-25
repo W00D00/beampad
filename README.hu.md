@@ -1,8 +1,8 @@
-# BeamPad – ESP32 alapú DMX fényvezérlő telefonról
+# BeamPad – ESP32 alapú DMX fényvezérlő a böngésződben
 
 🇬🇧 English: [README.md](README.md)
 
-**Önálló DMX fényvezérlő néhány olcsó alkatrészből.** A jelenetek, a show-k és az effektek az ESP32-n futnak, számítógép nélkül, sőt telefon nélkül is. Beállítani és élőben vezérelni a telefonod böngészőjéből tudod, az ESP32 saját WiFi hálózatán. Nem kell hozzá alkalmazásbolt és internet sem.
+**Önálló DMX fényvezérlő néhány olcsó alkatrészből.** A jelenetek, a show-k és az effektek az ESP32-n futnak, akkor is, ha minden más eszköz ki van kapcsolva. Beállítani és élőben vezérelni böngészőből tudod, **telefonon, tableten vagy számítógépen** (iPhone, iPad, Android, Windows, Mac, Linux), az ESP32 saját WiFi hálózatán. Ezekre semmit nem kell telepíteni, és internet sem kell.
 
 <img src="docs/img/hu-live.jpg" width="200" alt="Élő vezérlés"> <img src="docs/img/hu-pads.jpg" width="200" alt="Gyorsgombok"> <img src="docs/img/hu-effects.jpg" width="200" alt="Effektek"> <img src="docs/img/hu-shows.jpg" width="200" alt="Show-k">
 
@@ -35,7 +35,7 @@
 
 **Rendszer**
 - **Art-Net bemenet**: a QLC+ is vezérelheti a lámpákat WiFi-n
-- programfrissítés WiFi-n, biztonsági mentés és visszatöltés (.json), több telefon egyszerre
+- programfrissítés WiFi-n, biztonsági mentés és visszatöltés (.json), több telefon, tablet és számítógép egyszerre
 - állapotjelző fény a panelen, az ESP32 állapota a Beállításokban (hőmérséklet, WiFi jelerősség, memória)
 - magyar és angol; **más nyelvhez csak egy nyelvi fájl kell** ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
 
@@ -174,7 +174,7 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 ### 3.7 Frissítés új verzióra
 **A `.bin` fájl feltöltése WiFi-n, böngészőből (az 1.7.0-s verziótól):**
 
-Csak egy böngésző kell hozzá, számítógépen vagy telefonon. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
+Csak egy böngésző kell hozzá, telefonon, tableten vagy számítógépen. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
 
 1. **Töltsd le a fájlt** a [legújabb kiadásból](https://github.com/W00D00/beampad/releases/latest), amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. A zipben is benne vannak, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
 2. **Csatlakozz a `BeamPad` WiFi-re** (alapból `beampad123` a jelszava). Ha azt írja, hogy nincs internet, maradj csatlakozva. Ha az ESP32 az otthoni WiFi-n is rajta van, maradhatsz azon is.
@@ -216,11 +216,11 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 
 ---
 
-## 4. Első használat iPhone-ról
+## 4. Első használat
 
-1. *Beállítások → WiFi*: csatlakozz a **BeamPad** hálózathoz. Jelszó: **beampad123**. Ha az iPhone jelzi, hogy „nincs internet”, nyugodtan maradj csatlakozva.
-2. Nyisd meg Safariban: **http://192.168.4.1**
-3. Megosztás gomb → **„Főképernyőhöz adás”**. Ettől kezdve alkalmazásként, ikonról indul.
+1. A telefonon, tableten vagy számítógépen csatlakozz a **BeamPad** WiFi-hálózathoz. Jelszó: **beampad123**. Ha azt jelzi, hogy „nincs internet”, nyugodtan maradj csatlakozva.
+2. Nyisd meg a böngészőben: **http://192.168.4.1**
+3. Hogy később gyorsan elérd: iPhone-on és iPaden Megosztás → **„Főképernyőhöz adás”**, Androidon a böngésző menüjéből add a kezdőképernyőhöz, számítógépen pedig mentsd el könyvjelzőnek.
 4. A **Beállítások** fülön:
    - ellenőrizd a lámpa **kezdőcímét**. Ennek meg kell egyeznie a lámpán beállított DMX címmel, például A001 = 1.
    - ha a lámpa csatornái máshogy működnek, mint a listában, itt átírhatod a nevüket és a típusukat. A gyári leírás szerint a kiosztás csak „tipikus”, ezért érdemes egyenként végigpróbálni a csúszkákkal.

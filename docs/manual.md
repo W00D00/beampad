@@ -27,10 +27,12 @@ Version: 1.18.0. Wiring and installation are in the [README](../README.md).
 
 ## 1. First steps
 
+BeamPad works in the web browser of any phone, tablet or computer: iPhone, iPad, Android, Windows, Mac or Linux. Where this manual says phone, a tablet or a computer works the same way; there you use the mouse instead of your finger.
+
 1. Plug in the ESP32 and switch on the fixture. Set the fixture to **d512** mode and address A001.
-2. On the phone: *Settings → WiFi → BeamPad*. The default password is **beampad123**. If the phone says there is no internet, stay connected.
+2. In the WiFi settings of your phone, tablet or computer, join **BeamPad**. The default password is **beampad123**. If it says there is no internet, stay connected.
 3. Open **http://192.168.4.1** in the browser.
-4. iPhone: Share → **Add to Home Screen**. From then on it opens like an app.
+4. For quick access later: on an iPhone or iPad, Share → **Add to Home Screen**; on Android, add it to the home screen from the browser menu; on a computer, bookmark it.
 5. Change the password under *Settings → WiFi*, otherwise anyone who knows the default one can control the lights.
 
 The dot in the top left corner is green while the phone is connected to the ESP32. There are six tabs at the bottom: *Live, Pads, Effects, Scenes, Shows, Settings*.
@@ -55,7 +57,7 @@ Everything on the **Live** tab goes to the fixture at once.
 The *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement, a color or a brightness effect. You can also set its name, color and, for effects, everything the Effects tab offers. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
 
 - *Stays on*: the first tap turns the pad on, the second one turns it off. For a scene or a show “off” means that the light (the laser too) goes out and the effects stop, while the head stays where it is. Lit pads show what is on.
-- *While held* (dashed border): works only while your finger is on it, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
+- *While held* (dashed border): works only while you hold it with your finger or the mouse button, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
 - A saved position or color stays until you choose something else; a second tap does not turn it off.
 - A movement, a color and a brightness effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
 - Held pads can flash quickly. Flashing light can trigger seizures in people with photosensitive epilepsy.
