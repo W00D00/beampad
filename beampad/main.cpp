@@ -41,7 +41,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.12.0"
+#define FW_VERSION "1.12.1"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -99,6 +99,7 @@ std::vector<Pad> pads;
 std::vector<Palette> pals;
 String rawConfig, rawScenes = "[]", rawShows = "[]", rawPads = "[]", rawPals = "[]";
 String rawGroups = "[]";       // fixture groups: only used by the web UI, stored here for every phone
+uint32_t dataRev = 0;          // changes with every save, so each phone notices what another one saved
 
 // ---------------------------------------------------------------- Live state
 SemaphoreHandle_t mtx;
@@ -151,8 +152,8 @@ uint8_t dmxOut[513];           // [0] = start code, [1..512] = channels
 uint8_t artBuf[512];
 volatile uint32_t artLast = 0;
 volatile bool stateDirty = true;
-bool needRestart = false;
-uint32_t restartAt = 0;
+volatile bool needRestart = false;
+volatile uint32_t restartAt = 0;
 volatile bool otaRunning = false;   // DMX output pauses while the flash is being written
 
 AsyncWebServer server(80);
@@ -161,6 +162,9 @@ WiFiUDP udp;
 
 static inline void lock()   { xSemaphoreTake(mtx, portMAX_DELAY); }
 static inline void unlock() { xSemaphoreGive(mtx); }
+
+void restartIn(uint32_t ms) { restartAt = millis() + ms; needRestart = true; }   // in this order: loop() runs on the other core
+bool artActive() { return cfg.artnet && artLast; }                               // artnetPoll() clears artLast when the data stops
 
 // ---------------------------------------------------------------- Default fixture ("super mini moving head", 13 channels, per its manual)
 const char *DEFAULT_CONFIG = R"JSON({
@@ -200,11 +204,13 @@ bool writeFile(const char *path, const String &s) {
   String tmp = String(path) + ".tmp";
   File f = LittleFS.open(tmp, "w");
   if (!f) return false;
-  size_t n = f.print(s);
+  f.print(s);
   f.close();
+  f = LittleFS.open(tmp, "r");            // on a full flash the write can fail as late as in close()
+  size_t n = f ? f.size() : 0;
+  if (f) f.close();
   if (n != s.length()) { LittleFS.remove(tmp); return false; }
-  LittleFS.remove(path);
-  return LittleFS.rename(tmp, path);
+  return LittleFS.rename(tmp, path);      // replaces the old file in one step, so a power cut never leaves us without one
 }
 
 // ---------------------------------------------------------------- JSON -> structs
@@ -243,9 +249,13 @@ bool parseConfig(const String &s, Config &c) {
   c.staSsid   = (const char *)(d["staSsid"] | "");
   c.staPass   = (const char *)(d["staPass"] | "");
   c.host      = (const char *)(d["host"] | "beampad");
-  if (c.apSsid.isEmpty()) c.apSsid = "BeamPad";
-  if (c.apPass.length() > 0 && c.apPass.length() < 8) c.apPass = "beampad123"; // WPA2 needs at least 8 characters
-  if (c.host.isEmpty()) c.host = "beampad";
+  // With values outside the WiFi limits the access point would not start, and nobody could get in to correct them
+  if (c.apSsid.isEmpty() || c.apSsid.length() > 32) c.apSsid = "BeamPad";
+  if ((c.apPass.length() > 0 && c.apPass.length() < 8) || c.apPass.length() > 63) c.apPass = "beampad123";
+  if (c.staSsid.length() > 32) c.staSsid = "";
+  String h;                               // only what is valid in http://NAME.local
+  for (size_t i = 0; i < c.host.length() && h.length() < 32; i++) if (isalnum((unsigned char)c.host[i]) || (c.host[i] == '-' && h.length())) h += c.host[i];
+  c.host = h.length() ? h : String("beampad");
   return true;
 }
 
@@ -684,7 +694,10 @@ void tapPad(int i) {
   Fx n = fxBase;
   addPadFx(p, n);
   if (lit) { if (p.kind == PAD_MOVE) n.m.type = MV_OFF; else n.c.type = CO_OFF; }
-  else if (p.kind == PAD_COLOR && playIdx < 0) { lightUp(val, mask); lightUp(fadeTo, mask); }
+  else if (p.kind == PAD_COLOR && playIdx < 0) {
+    lightUp(fading ? fadeTo : val, mask);
+    if (fading) for (size_t c = 0; c < cfg.total; c++) if (!chFade[c]) val[c] = fadeTo[c];
+  }
   setFx(n);
 }
 
@@ -733,6 +746,20 @@ void applyFlash(uint8_t *o) {
     uint16_t m = palMask(pals[pi], pads[flashPad].mask);
     for (size_t k = 0; k < cfg.fx.size(); k++) if (m >> k & 1) palValues(pals[pi], k, o);
     if (pals[pi].color) dimmerUp(o, m);
+  }
+}
+
+// The fixtures are about to change to those of c: every lamp keeps its values, found by its address or else by its name.
+// New lamps start from the defaults.
+void keepValues(const Config &c) {
+  static uint8_t old[MAXV];
+  memcpy(old, fading ? fadeTo : val, sizeof(old));
+  fading = false;
+  for (auto &n : c.fx) {
+    const Fixture *was = nullptr;
+    for (auto &f : cfg.fx) if (f.start == n.start) was = &f;
+    if (!was) for (auto &f : cfg.fx) if (f.name == n.name) was = &f;
+    for (size_t i = 0; i < n.ch.size(); i++) val[n.off + i] = was && i < was->ch.size() ? old[was->off + i] : n.ch[i].def;
   }
 }
 
@@ -877,9 +904,8 @@ void applyColorAndMaster(uint8_t *o) {
 void buildFrame() {
   uint8_t frame[513];
   frame[0] = 0;
-  bool art = cfg.artnet && artLast && (millis() - artLast < 3000);
-  if (art) {
-    memcpy(frame + 1, artBuf, 512);
+  if (artActive()) {
+    lock(); memcpy(frame + 1, artBuf, 512); unlock();
   } else {
     static uint8_t out[MAXV];
     memset(frame + 1, 0, 512);
@@ -920,19 +946,30 @@ void dmxTask(void *) {
 
 // ---------------------------------------------------------------- Art-Net input
 void artnetPoll() {
+  static bool open = false;
+  if (open != cfg.artnet) {               // switched in the settings; the socket is only touched from here
+    open = cfg.artnet;
+    if (open) udp.begin(6454); else udp.stop();
+    artLast = 0;
+  }
+  if (!open) return;
+  if (artLast && millis() - artLast > 3000) { artLast = 0; stateDirty = true; }   // no more data: back to our own light
   int n = udp.parsePacket();
   while (n > 0) {
     uint8_t p[18 + 512];
     int len = udp.read(p, sizeof(p));
+    udp.clear();                          // drop the rest of an oversized packet, or no other one would ever be received
     if (len >= 18 && memcmp(p, "Art-Net", 8) == 0 && p[8] == 0x00 && p[9] == 0x50) {
       uint16_t uni = p[14] | (p[15] << 8);
       uint16_t dl = (p[16] << 8) | p[17];
       if (uni == cfg.artnetUni && cfg.artnet) {
         dl = min<int>(dl, min(512, len - 18));
+        lock();
         memcpy(artBuf, p + 18, dl);
         if (dl < 512) memset(artBuf + dl, 0, 512 - dl);
-        if (!artLast || millis() - artLast > 3000) stateDirty = true;
-        artLast = millis();
+        unlock();
+        if (!artLast) stateDirty = true;
+        artLast = max<uint32_t>(millis(), 1);
       }
     }
     n = udp.parsePacket();
@@ -958,11 +995,14 @@ String stateJson() {
   d["ms"] = masterSpeed;
   d["bpm"] = lroundf(bpm * 10) / 10.0;
   unlock();
-  d["art"] = cfg.artnet && artLast && (millis() - artLast < 3000);
+  d["art"] = artActive();
+  d["rev"] = dataRev;
   String s;
   serializeJson(d, s);
   return s;
 }
+
+uint32_t fadeOf(JsonVariantConst v) { return constrain((long)(v | 0L), 0L, 3600000L); }
 
 void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len) {
   JsonDocument d;
@@ -970,17 +1010,17 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   String c = d["c"] | "";
   lock();
   if (c == "set") {                         // {"c":"set","v":{"5":255,"7":10}}
-    stopShow();
-    fading = false;
+    stopShow();                             // a running fade goes on for all the other channels
     curScene = "";
     for (JsonPair kv : d["v"].as<JsonObject>()) {
       int i = atoi(kv.key().c_str());
       if (i < 0 || i >= (int)cfg.total) continue;
       uint8_t x = constrain(kv.value().as<int>(), 0, 255);
-      if (x != val[i] && chPart[i])          // no longer the palette's position or color
+      if (x != (fading ? fadeTo[i] : val[i]) && chPart[i])          // no longer the palette's position or color
         for (size_t k = 0; k < cfg.fx.size(); k++)
           if (i >= cfg.fx[k].off && i < (int)(cfg.fx[k].off + cfg.fx[k].ch.size())) (chPart[i] == PP_POS ? posRef : colRef)[k] = "";
-      val[i] = x;
+      val[i] = fadeTo[i] = x;
+      fadeFrom[i] = x;
     }
     stateDirty = true;
   } else if (c == "all") {                  // {"c":"all","v":[...],"fade":0}
@@ -989,17 +1029,17 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     memcpy(t, val, MAXV);
     int i = 0;
     for (JsonVariant x : d["v"].as<JsonArray>()) { if (i >= (int)cfg.total) break; t[i++] = constrain(x.as<int>(), 0, 255); }
-    startFade(t, d["fade"] | 0);
+    startFade(t, fadeOf(d["fade"]));
     curScene = "";
     clearRefs();
   } else if (c == "scene") {                // {"c":"scene","id":"...","fade":1000}
     int si = findScene(d["id"] | "");
-    if (si >= 0) { stopShow(); startScene(si, d["fade"] | 0); curScene = scenes[si].id; }
+    if (si >= 0) { stopShow(); startScene(si, fadeOf(d["fade"])); curScene = scenes[si].id; }
   } else if (c == "play") {
     playShow(findShow(d["id"] | ""));
   } else if (c == "pal") {                  // {"c":"pal","id":"...","f":fixture mask (0 = all),"fade":0}
     int pi = findPal(d["id"] | "");
-    if (pi >= 0) startPalette(pi, (uint16_t)(d["f"] | 0), d["fade"] | 0);
+    if (pi >= 0) startPalette(pi, (uint16_t)(d["f"] | 0), fadeOf(d["fade"]));
   } else if (c == "pad") {                  // {"c":"pad","id":"..."} = tap; held pads: "down":true (repeated while held), then false
     String id = d["id"] | "";
     int i = findPad(id);
@@ -1024,35 +1064,76 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
     blackout = d["on"] | false; stateDirty = true;
   } else if (c == "defaults") {
     stopShow(); stopFx(); applyDefaults(); curScene = ""; clearRefs();
+  } else if (c == "state") {                // asks for the current state; the phone also uses it to check the connection
+    stateDirty = true;
   }
   unlock();
 }
+
+#define MAX_WS 8192            // bytes, longest message accepted from a phone
 
 void onWsEvent(AsyncWebSocket *srv, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
   if (type == WS_EVT_CONNECT) {
     client->text(stateJson());
   } else if (type == WS_EVT_DATA) {
     AwsFrameInfo *info = (AwsFrameInfo *)arg;
-    if (info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT)
-      handleWsMessage(client, (const char *)data, len);
+    if (!info->final || info->opcode != WS_TEXT || info->len > MAX_WS) return;
+    if (info->index == 0 && info->len == len) return handleWsMessage(client, (const char *)data, len);
+    // The message arrived in several TCP packets: collect it first
+    if (info->index == 0) { free(client->_tempObject); client->_tempObject = malloc(info->len); }
+    char *buf = (char *)client->_tempObject;
+    if (!buf) return;
+    memcpy(buf + info->index, data, len);
+    if (info->index + len < info->len) return;
+    handleWsMessage(client, buf, info->len);
+    free(buf);
+    client->_tempObject = nullptr;
+  } else if (type == WS_EVT_DISCONNECT) {
+    free(client->_tempObject);
+    client->_tempObject = nullptr;
   }
 }
 
 // ---------------------------------------------------------------- HTTP
+#define MAX_BODY 60000         // bytes, longest JSON accepted
+
 // Collect the POST body into a malloc'd buffer (the library frees it with free()).
 void collectBody(AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
-  if (total > 60000) return;
+  if (total > MAX_BODY) return;
   if (index == 0) { r->_tempObject = malloc(total + 1); if (r->_tempObject) ((char *)r->_tempObject)[total] = 0; }
   if (r->_tempObject) memcpy((char *)r->_tempObject + index, data, len);
 }
 
-String bodyOf(AsyncWebServerRequest *r) { return r->_tempObject ? String((const char *)r->_tempObject) : String(); }
-
 void sendOk(AsyncWebServerRequest *r) { r->send(200, "application/json", "{\"ok\":true}"); }
-void sendErr(AsyncWebServerRequest *r, const char *m) { r->send(400, "application/json", String("{\"ok\":false,\"err\":\"") + m + "\"}"); }
+void sendErr(AsyncWebServerRequest *r, const char *m, int code = 400) { r->send(code, "application/json", String("{\"ok\":false,\"err\":\"") + m + "\"}"); }
+
+// The custom header keeps other web sites from sending anything here through the phone's browser
+bool ours(AsyncWebServerRequest *r) {
+  if (r->hasHeader("X-BeamPad")) return true;
+  sendErr(r, "X-BeamPad header missing", 403);
+  return false;
+}
+
+// Takes over the uploaded JSON. X-Rev = the dataRev the phone's copy is from: each save replaces a whole list, so a phone
+// with an old copy would wipe out what another one has saved since.
+bool takeBody(AsyncWebServerRequest *r, String &b) {
+  if (!ours(r)) return false;
+  if (r->contentLength() > MAX_BODY) { sendErr(r, "too big", 413); return false; }
+  if (r->hasHeader("X-Rev") && r->header("X-Rev") != String(dataRev)) { sendErr(r, "changed", 409); return false; }
+  if (!r->_tempObject) { sendErr(r, "no data"); return false; }
+  b = (const char *)r->_tempObject;
+  free(r->_tempObject);                   // a large list is in memory several times while it is saved
+  r->_tempObject = nullptr;
+  return true;
+}
+
+void sendSaved(AsyncWebServerRequest *r, bool restart = false) {
+  r->send(200, "application/json", String("{\"ok\":true,\"rev\":") + String(dataRev) + (restart ? ",\"restart\":true}" : "}"));
+}
 
 String dataJson() {
-  String s = "{\"fw\":\"" FW_VERSION "\",\"config\":";
+  String s = "{\"fw\":\"" FW_VERSION "\",\"rev\":";
+  s += String(dataRev); s += ",\"config\":";
   s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads; s += ",\"pals\":"; s += rawPals; s += ",\"groups\":"; s += rawGroups;
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
@@ -1072,7 +1153,6 @@ String otaErr;
 
 void otaBody(AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
   if (index == 0) {
-    // The custom header keeps other web sites from posting firmware through the phone's browser
     if (otaRunning || needRestart || !r->hasHeader("X-BeamPad")) return;
     otaReq = r;
     otaErr = "";
@@ -1092,7 +1172,7 @@ void otaBody(AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, 
 void otaDone(AsyncWebServerRequest *r) {
   if (otaReq != r) return sendErr(r, "update refused");
   if (!otaErr.length() && !Update.end()) otaErr = Update.errorString();   // also verifies checksum and chip
-  if (!otaErr.length()) { needRestart = true; restartAt = millis() + 1000; return sendOk(r); }
+  if (!otaErr.length()) { restartIn(1000); return sendOk(r); }
   if (Update.isRunning()) Update.abort();
   otaReq = nullptr;
   otaRunning = false;
@@ -1134,89 +1214,94 @@ void setupHttp() {
   });
 
   server.on("/api/config", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     Config c;
     if (!parseConfig(b, c)) return sendErr(r, "invalid config");
     bool wifiChanged = c.apSsid != cfg.apSsid || c.apPass != cfg.apPass || c.staSsid != cfg.staSsid ||
                        c.staPass != cfg.staPass || c.host != cfg.host;
-    bool artChanged = c.artnet != cfg.artnet;
     if (!writeFile("/config.json", b)) return sendErr(r, "save failed");
     lock();
-    size_t oldN = cfg.total;
     stopShow();
-    cfg = c; rawConfig = b;
+    keepValues(c);
+    cfg = c; rawConfig = std::move(b);
+    dataRev++;
     rebuildChannelTables();
-    for (size_t i = oldN; i < cfg.total; i++) val[i] = chDef[i];
-    fading = false;
     curScene = "";
     clearRefs();
     releasePads();
     unlock();
-    if (artChanged) { if (cfg.artnet) udp.begin(6454); else udp.stop(); }
-    if (wifiChanged) { needRestart = true; restartAt = millis() + 1500; }
-    r->send(200, "application/json", wifiChanged ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true}");
+    if (wifiChanged) restartIn(1500);
+    sendSaved(r, wifiChanged);
   }, nullptr, collectBody);
 
   server.on("/api/scenes", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     std::vector<Scene> v;
     if (!parseScenes(b, v)) return sendErr(r, "invalid scenes");
     if (!writeFile("/scenes.json", b)) return sendErr(r, "save failed");
-    lock(); stopShow(); releasePads(); scenes = v; rawScenes = b; stateDirty = true; unlock();
-    sendOk(r);
+    lock(); stopShow(); releasePads(); scenes.swap(v); rawScenes = std::move(b); dataRev++; stateDirty = true; unlock();
+    sendSaved(r);
   }, nullptr, collectBody);
 
   server.on("/api/shows", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     std::vector<Show> v;
     if (!parseShows(b, v)) return sendErr(r, "invalid shows");
     if (!writeFile("/shows.json", b)) return sendErr(r, "save failed");
-    lock(); stopShow(); shows = v; rawShows = b; stateDirty = true; unlock();
-    sendOk(r);
+    lock(); stopShow(); shows.swap(v); rawShows = std::move(b); dataRev++; stateDirty = true; unlock();
+    sendSaved(r);
   }, nullptr, collectBody);
 
   server.on("/api/pads", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     std::vector<Pad> v;
     if (!parsePads(b, v)) return sendErr(r, "invalid pads");
     if (!writeFile("/pads.json", b)) return sendErr(r, "save failed");
-    lock(); releasePads(); pads = v; rawPads = b; stateDirty = true; unlock();
-    sendOk(r);
+    lock(); releasePads(); pads.swap(v); rawPads = std::move(b); dataRev++; stateDirty = true; unlock();
+    sendSaved(r);
   }, nullptr, collectBody);
 
   server.on("/api/palettes", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     std::vector<Palette> v;
     if (!parsePals(b, v)) return sendErr(r, "invalid palettes");
     if (!writeFile("/pals.json", b)) return sendErr(r, "save failed");
     lock();
-    releasePads(); pals = v; rawPals = b;
+    releasePads(); pals.swap(v); rawPals = std::move(b); dataRev++;
     for (auto &x : posRef) if (findPal(x) < 0) x = "";
     for (auto &x : colRef) if (findPal(x) < 0) x = "";
     stateDirty = true;
     unlock();
-    sendOk(r);
+    sendSaved(r);
   }, nullptr, collectBody);
 
   server.on("/api/groups", HTTP_POST, [](AsyncWebServerRequest *r) {
-    String b = bodyOf(r);
+    String b;
+    if (!takeBody(r, b)) return;
     if (!isJsonArray(b)) return sendErr(r, "invalid groups");
     if (!writeFile("/groups.json", b)) return sendErr(r, "save failed");
-    lock(); rawGroups = b; unlock();
-    sendOk(r);
+    lock(); rawGroups = std::move(b); dataRev++; stateDirty = true; unlock();
+    sendSaved(r);
   }, nullptr, collectBody);
 
   server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
 
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
-    needRestart = true; restartAt = millis() + 800; sendOk(r);
+    if (!ours(r)) return;
+    restartIn(800); sendOk(r);
   });
 
   server.on("/api/factory", HTTP_POST, [](AsyncWebServerRequest *r) {
+    if (!ours(r)) return;
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
     LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json"); LittleFS.remove("/groups.json");
     LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
-    needRestart = true; restartAt = millis() + 800; sendOk(r);
+    restartIn(800); sendOk(r);
   });
 
   ws.onEvent(onWsEvent);
@@ -1245,7 +1330,7 @@ void setup() {
   digitalWrite(DMX_DE_PIN, HIGH);             // RS485 module always transmits
   mtx = xSemaphoreCreateMutex();
 
-  if (!LittleFS.begin(true)) Serial.println("LittleFS hiba!");
+  if (!LittleFS.begin(true)) Serial.println("LittleFS error!");
 
   rawConfig = readFile("/config.json", DEFAULT_CONFIG);
   if (!parseConfig(rawConfig, cfg)) { rawConfig = DEFAULT_CONFIG; parseConfig(rawConfig, cfg); }
@@ -1265,13 +1350,13 @@ void setup() {
   float savedBpm = readFile("/tempo.txt", "120").toFloat();
   if (savedBpm >= 40 && savedBpm <= 240) bpm = savedBpm;
 
+  dataRev = esp_random() >> 1;                // different after every start, so the phones load everything again
   applyDefaults();
   if (cfg.autoplay.length()) playShow(findShow(cfg.autoplay));
 
   xTaskCreatePinnedToCore(dmxTask, "dmx", 4096, nullptr, 5, nullptr, 1);
 
   setupWifi();
-  if (cfg.artnet) udp.begin(6454);
   setupHttp();
   setupIdeOta();
   Serial.println("BeamPad " FW_VERSION " ready.");
@@ -1286,7 +1371,7 @@ void loop() {
     lastTick = now;
     lock(); engineTick(); expireHeld(); unlock();
   }
-  if (cfg.artnet) artnetPoll();
+  artnetPoll();
   if (bpmSaveAt && (int32_t)(now - bpmSaveAt) > 0) { bpmSaveAt = 0; writeFile("/tempo.txt", String(bpm, 1)); }
   ideOtaPoll();
 

@@ -22,6 +22,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - Art-Net input: QLC+ can still control the fixtures over WiFi
 - Firmware update over WiFi from the web app or the Arduino IDE (no cable)
 - Backup download / restore (.json)
+- Several phones at once: a change saved on one shows up on the others
 - Bilingual UI (English / Hungarian), follows the phone's language, switchable in Settings
 
 **Default fixture:** 13-channel “super mini moving head” (per its manual):

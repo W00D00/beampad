@@ -4,7 +4,7 @@
 import os, struct, zlib
 
 try:
-    Import("env")  # noqa: F821  (PlatformIO / SCons alatt)
+    Import("env")  # noqa: F821  (under PlatformIO / SCons)
     ROOT = env.subst("$PROJECT_DIR")  # noqa: F821
 except NameError:
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

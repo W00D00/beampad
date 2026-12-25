@@ -392,7 +392,8 @@ confirmDelType:n=>`Delete the type ${n}? (Fixtures already using it stay as they
 confirmLoadType:(f,n)=>`Replace the channel map of ${f} with ${n}? Scenes saved with the old map may look wrong.`,
 noAddr:"No free DMX address range is long enough",tooBig:"Too much data: delete a few of your own types",
 builtins:["Mini moving head","LED PAR, dimmer + RGB","LED PAR, dimmer + RGBW","RGB light","RGBW light","Simple dimmer"],max16:"At most 16 fixtures",added:"Added – don't forget to save",changed:"Changed – don't forget to save",
-pass8:"The password must be at least 8 characters",max512:"At most 512 channels in total",
+pass8:"The BeamPad WiFi password must be 8 to 63 characters",ssid32:"A WiFi name can be at most 32 characters (accented letters count as two)",
+errFull:"Not saved: the storage of the ESP32 is full",errBig:"Not saved: too much data in one list",changedElse:"Another phone has changed something meanwhile. The latest data is loaded, please try again.",max512:"At most 512 channels in total",
 restarting:"Saved. The ESP32 restarts because of the WiFi change…",settingsSaved:"Settings saved",
 confirmImport:"Overwrite the current scenes, shows and settings?",restored:"Restored",badFile:"Invalid file",
 confirmRestart:"Restart the ESP32?",restartingNow:"Restarting…",confirmFactory:"ALL scenes, shows and settings will be deleted. Are you sure?",
@@ -459,7 +460,8 @@ confirmDelType:n=>`Törlöd ezt a típust: ${n}? (A már felvett lámpák nem v�
 confirmLoadType:(f,n)=>`Lecseréled a csatornakiosztást? ${f} → ${n}. A régi kiosztással mentett jelenetek hibásak lehetnek.`,
 noAddr:"Nincs elég hosszú szabad DMX címtartomány",tooBig:"Túl sok adat: törölj néhány saját típust",
 builtins:["Mini mozgófejes lámpa","LED PAR, fényerő + RGB","LED PAR, fényerő + RGBW","RGB lámpa","RGBW lámpa","Egyszerű dimmer"],max16:"Legfeljebb 16 lámpa",added:"Hozzáadva – ne felejtsd el menteni",changed:"Módosítva – ne felejtsd el menteni",
-pass8:"A jelszó legalább 8 karakter legyen",max512:"Összesen legfeljebb 512 csatorna lehet",
+pass8:"A BeamPad WiFi jelszava 8–63 karakter legyen",ssid32:"A WiFi neve legfeljebb 32 karakter lehet (az ékezetes betű kettőnek számít)",
+errFull:"Nincs mentve: betelt az ESP32 tárhelye",errBig:"Nincs mentve: túl sok adat egy listában",changedElse:"Közben egy másik telefon módosított valamit. Betöltöttem a friss adatokat, próbáld újra.",max512:"Összesen legfeljebb 512 csatorna lehet",
 restarting:"Mentve. Az ESP32 újraindul a WiFi miatt…",settingsSaved:"Beállítások elmentve",
 confirmImport:"Felülírod a mostani jeleneteket, show-kat és beállításokat?",restored:"Visszatöltve",badFile:"Hibás fájl",
 confirmRestart:"Újraindítod az ESP32-t?",restartingNow:"Újraindul…",confirmFactory:"MINDEN jelenet, show és beállítás törlődik. Biztos?",
@@ -503,7 +505,7 @@ const COLORS=[[255,0,0,0],[0,255,0,0],[0,0,255,0],[0,0,0,255],[255,180,0,0],[255
 const OFF=11;
 const FADES=[0,0.5,1,2,5];
 
-let cfg=null,scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],fixMap=[],fixN=0,   // fixMap: where each fixture was in the list at the last save (-1 = new)
+let cfg=null,ed=null,cfgSrc="",undo=[],scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],fixMap=[],fixN=0,   // cfg: the saved settings; ed: the copy edited on the Settings tab. fixMap: where each fixture was in the list at the last save (-1 = new)
   vals=[],play=null,step=0,bo=false,art=false,info={};
 let fx={m:{t:0,s:30,b:8,f:0,o:false},c:{t:0,b:4,f:0}},mdim=100,mspd=100,bpm=120,fxLocal=0;   // effects, master dimmer/speed, tempo
 let ws=null,pending={},lastLocal=0,fadeSel=1,editShow=null,offs=[],sel=[0],openFx=-1;
@@ -517,21 +519,40 @@ function gi(f,type){const k=cfg.fixtures[f]?cfg.fixtures[f].channels.findIndex(c
 function prim(){return sel.length?Math.min(...sel):0}
 function defVals(){return cfg.fixtures.flatMap(f=>f.channels.map(c=>c.def))}
 
-async function post(url,obj){
-  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:obj===undefined?"":JSON.stringify(obj)});
-  const j=await r.json().catch(()=>({ok:false}));
-  if(!j.ok){toast(t("error")+(j.err||r.status));throw new Error(j.err)}
-  return j;
+const later=ms=>AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
+// Saves run one after the other. Each one tells the firmware which data it is based on (rev), so that a phone
+// with an old copy cannot overwrite what another one has saved.
+let busy=0,saveQ=Promise.resolve();
+function post(url,obj){return saveQ=saveQ.catch(()=>{}).then(()=>doPost(url,obj))}
+async function doPost(url,obj){
+  busy++;
+  try{
+    let r;
+    try{r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-BeamPad":"1",...(info.rev!==undefined&&obj!==undefined?{"X-Rev":String(info.rev)}:{})},body:obj===undefined?"":JSON.stringify(obj),signal:later(20000)})}
+    catch(e){toast(t("noConn"));throw e}
+    const j=await r.json().catch(()=>({ok:false}));
+    if(!j.ok){
+      if(r.status===409){toast(t("changedElse"));setTimeout(reload)}
+      else toast(j.err==="save failed"?t("errFull"):j.err==="too big"?t("errBig"):t("error")+(j.err||r.status));
+      throw new Error(j.err||r.status);
+    }
+    if(j.rev!==undefined)info.rev=j.rev;
+    return j;
+  }finally{busy--}
 }
+let loading=null;
+function reload(){return loading||(loading=load().catch(()=>{}).finally(()=>loading=null))}
+function edit(){ed=copyCh(cfg);fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;undo=[];if(openFx>=fixN)openFx=-1}
 async function load(){
-  const d=await (await fetch("/api/data")).json();
-  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];groups=d.groups||[];fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;info=d;
+  const d=await (await fetch("/api/data",{cache:"no-store",signal:later(20000)})).json(),src=JSON.stringify(d.config);
+  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];groups=d.groups||[];info=d;
   if((cfg.ver||1)<2){   // fix the old default channel map
     let ch=false;cfg.fixtures.forEach(f=>{if(f.channels.map(c=>c.type).join(",")===OLD_TYPES){f.channels=defCh();ch=true}});
     cfg.ver=2;
     try{await post("/api/config",cfg);if(ch)toast(t("migrated"))}catch(e){}
   }
   if(!Array.isArray(cfg.types))cfg.types=[];   // own fixture types: [{name, channels}], ignored by the firmware
+  if(src!==cfgSrc||!ed){cfgSrc=src;edit()}     // unsaved edits on the Settings tab survive if only something else has changed
   calcOffs();
   try{sel=JSON.parse(localStorage.dmxSel||"[0]").filter(i=>i<cfg.fixtures.length)}catch(e){sel=[0]}
   if(!sel.length)sel=[0];
@@ -540,28 +561,39 @@ async function load(){
 }
 
 /* ---------- WebSocket ---------- */
+let heard=0,retry=null,late=null;   // heard: when the last message came
 function connect(){
-  ws=new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen=()=>$("dot").classList.add("on");
-  ws.onclose=()=>{$("dot").classList.remove("on");setTimeout(connect,1500)};
-  ws.onerror=()=>ws.close();
-  ws.onmessage=e=>{
-    const m=JSON.parse(e.data);
-    if(m.t!=="state")return;
-    const pChanged=m.play!==play||m.step!==step;
-    play=m.play;step=m.step??0;bo=m.bo;art=m.art;
-    if(Date.now()-lastLocal>500&&m.v.length===total()){vals=m.v;updLive()}
-    if(m.fx&&Date.now()-fxLocal>500){const same=JSON.stringify([fx,mdim,mspd,bpm])===JSON.stringify([m.fx,m.md,m.ms,m.bpm]);fx=m.fx;mdim=m.md;mspd=m.ms;bpm=m.bpm;if(!same)renderFx()}
-    lit=m.lit||[];updPads();
-    if(JSON.stringify(m.pr||[])!==JSON.stringify(prs)){prs=m.pr||[];renderPals()}
-    updStatus();
-    if(pChanged)renderShows();
-  };
+  clearTimeout(retry);
+  const old=ws,w=ws=new WebSocket(`ws://${location.host}/ws`);heard=Date.now();
+  if(old)old.close();   // only the newest connection counts
+  w.onopen=()=>{if(w===ws)$("dot").classList.add("on")};
+  w.onclose=()=>{if(w!==ws)return;$("dot").classList.remove("on");clearTimeout(retry);retry=setTimeout(connect,1500)};
+  w.onerror=()=>w.close();
+  w.onmessage=e=>{if(w!==ws)return;heard=Date.now();$("dot").classList.add("on");onState(JSON.parse(e.data))};
 }
+function onState(m){
+  if(m.t!=="state")return;
+  if(m.rev!==undefined&&m.rev!==info.rev&&!busy&&!(info.rev>m.rev&&info.rev-m.rev<1000))reload();   // another phone saved something, or the ESP32 restarted
+  const pChanged=m.play!==play||m.step!==step,now=Date.now();
+  play=m.play;step=m.step??0;bo=m.bo;art=m.art;
+  if(now-lastLocal<=500||now-fxLocal<=500){clearTimeout(late);late=setTimeout(()=>send({c:"state"}),600)}   // skipped below, so ask again
+  if(now-lastLocal>500&&m.v.length===total()){vals=m.v;updLive()}
+  if(m.fx&&now-fxLocal>500){const same=JSON.stringify([fx,mdim,mspd,bpm])===JSON.stringify([m.fx,m.md,m.ms,m.bpm]);fx=m.fx;mdim=m.md;mspd=m.ms;bpm=m.bpm;if(!same)renderFx()}
+  lit=m.lit||[];updPads();
+  if(JSON.stringify(m.pr||[])!==JSON.stringify(prs)){prs=m.pr||[];renderPals()}
+  updStatus();
+  if(pChanged)renderShows();
+}
+// A connection can die without a word (WiFi gone, phone slept): ask when it is quiet, reconnect if there is no answer
+setInterval(()=>{
+  if(!ws||document.hidden||ws.readyState>1||$("upB").disabled)return;
+  const quiet=Date.now()-heard;
+  if(quiet>7000){$("dot").classList.remove("on");connect()}else if(quiet>2500)send({c:"state"});
+},1000);
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
 function setG(i,v){if(i<0)return;vals[i]=v;pending[i]=v;lastLocal=Date.now()}
 setInterval(()=>{if(Object.keys(pending).length){send({c:"set",v:pending});pending={}}},40);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ws&&ws.readyState>1)connect()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden||!ws)return;if(ws.readyState>1)connect();else{heard=Math.max(heard,Date.now()-4000);send({c:"state"})}});
 
 /* ---------- Status ---------- */
 function updStatus(){
@@ -711,8 +743,8 @@ $("center").onclick=()=>setPT(.5,.5);
 $("defs").onclick=()=>{send({c:"defaults"});lastLocal=0;fxLocal=0};
 $("saveScene").onclick=async()=>{
   const n=prompt(t("sceneName"),`${t("scene")} ${scenes.length+1}`);if(!n)return;
-  const s={id:uid(),name:n};capture(s);scenes.push(s);
-  await post("/api/scenes",scenes);renderScenes();
+  const s={id:uid(),name:n};capture(s);const a=[...scenes,s];
+  await post("/api/scenes",a);scenes=a;renderScenes();
   const f=pals.filter(p=>(s.pr||[]).flat().includes(p.id)).map(p=>p.name);
   toast(f.length?t("sceneFollows",f.join(", ")):t("sceneSaved"));
 };
@@ -763,14 +795,18 @@ async function groupAction(a,id){
 async function remapFixtures(map){
   const list=a=>{const r=[];(a||[]).forEach((x,k)=>{if(map[k]>=0)r[map[k]]=x});for(let i=0;i<r.length;i++)r[i]??=null;return r};
   const mask=m=>map.reduce((r,n,k)=>n>=0&&m>>k&1?r|1<<n:r,0),only=m=>m?mask(m)||1<<15:0;   // 0 means "all" in pads, so an emptied one points at no fixture
+  const stopEmpty=x=>{if(!x.m.f)x.m.t=0;if(!x.c.f)x.c.t=0};
   const sc=copyCh(scenes),pl=copyCh(pals),pd=copyCh(pads);
-  sc.forEach(s=>{s.v=list(s.v).map(x=>x||[]);if(s.pr)s.pr=list(s.pr).map(x=>x||["",""]);if(s.fx){s.fx.m.f=mask(s.fx.m.f);s.fx.c.f=mask(s.fx.c.f)}});
+  sc.forEach(s=>{s.v=list(s.v).map(x=>x||[]);if(s.pr)s.pr=list(s.pr).map(x=>x||["",""]);if(s.fx){s.fx.m.f=mask(s.fx.m.f);s.fx.c.f=mask(s.fx.c.f);stopEmpty(s.fx)}});
   pl.forEach(p=>{if(p.k==="pos")p.v=list(p.v)});
   pd.forEach(p=>{if(p.f)p.f=only(p.f);if(p.fx)for(const x of Object.values(p.fx))x.f=only(x.f)});
   const gr=groups.map(g=>({...g,f:mask(g.f)})).filter(g=>g.f);
-  await post("/api/scenes",sc);scenes=sc;await post("/api/palettes",pl);pals=pl;await post("/api/pads",pd);pads=pd;await post("/api/groups",gr);groups=gr;
-  const f=copyCh(fx);f.m.f=mask(f.m.f);f.c.f=mask(f.c.f);setFx(f);
+  const put=async(url,now,old,set)=>{await post(url,now);set(now);undo.push(async()=>{await post(url,old);set(old)})};
+  await put("/api/scenes",sc,scenes,x=>scenes=x);await put("/api/palettes",pl,pals,x=>pals=x);await put("/api/pads",pd,pads,x=>pads=x);await put("/api/groups",gr,groups,x=>groups=x);
+  const f=copyCh(fx);f.m.f=mask(f.m.f);f.c.f=mask(f.c.f);stopEmpty(f);return f;   // the running effects, to be set once the new settings are in
 }
+// Puts back the lists if the settings could not be saved after them; what fails now is tried again before the next save
+async function rollback(){while(undo.length){await undo[undo.length-1]();undo.pop()}}
 
 /* ---------- Palettes: saved positions ("pos") and colors ("color"); format in the firmware's parsePals ---------- */
 const PAL_TYPES=["red","green","blue","white","amber","uv","color"];
@@ -948,15 +984,15 @@ $("fadeSeg").addEventListener("click",e=>{if(e.target.dataset.f!==undefined){fad
 $("sceneGrid").addEventListener("click",async e=>{
   const mm=e.target.dataset.m;
   if(mm!==undefined){
-    const m=+mm,s=scenes[m];
+    const m=+mm,list=copyCh(scenes),s=list[m];
     const a=prompt(t("sceneMenu",s.name));
     if(a==="1"){const n=prompt(t("newName"),s.name);if(n)s.name=n}
     else if(a==="2")capture(s)
-    else if(a==="3"&&m>0){scenes.splice(m-1,0,scenes.splice(m,1)[0])}
-    else if(a==="4"&&m<scenes.length-1){scenes.splice(m+1,0,scenes.splice(m,1)[0])}
-    else if(a==="5"){if(!confirm(t("confirmDel",s.name)))return;scenes.splice(m,1)}
+    else if(a==="3"&&m>0){list.splice(m-1,0,list.splice(m,1)[0])}
+    else if(a==="4"&&m<list.length-1){list.splice(m+1,0,list.splice(m,1)[0])}
+    else if(a==="5"){if(!confirm(t("confirmDel",s.name)))return;list.splice(m,1)}
     else return;
-    await post("/api/scenes",scenes);renderScenes();renderShows();toast(t("saved"));return;
+    await post("/api/scenes",list);scenes=list;renderScenes();renderPads();renderShows();toast(t("saved"));return;
   }
   const el=e.target.closest(".tile");if(!el)return;
   const s=scenes[el.dataset.k];
@@ -1116,7 +1152,7 @@ function openEd(k){
   $("seName").value=editShow.name;$("seLoop").checked=editShow.loop;
   $("showEd").style.display="";$("showList").style.display="none";$("newShow").style.display="none";
   $("seDel")?.remove();
-  if(!editShow._new){const b=document.createElement("button");b.className="b d";b.id="seDel";b.textContent=t("del");$("seCancel").after(b);b.onclick=async()=>{if(!confirm(t("confirmDelShow")))return;shows=shows.filter(s=>s.id!==editShow.id);if(cfg.autoplay===editShow.id){cfg.autoplay="";await post("/api/config",cfg)}await post("/api/shows",shows);closeEd()}}
+  if(!editShow._new){const b=document.createElement("button");b.className="b d";b.id="seDel";b.textContent=t("del");$("seCancel").after(b);b.onclick=async()=>{if(!confirm(t("confirmDelShow")))return;const id=editShow.id,a=shows.filter(s=>s.id!==id);await post("/api/shows",a);shows=a;if(ed.autoplay===id)ed.autoplay="";if(cfg.autoplay===id){const c={...cfg,autoplay:""};await post("/api/config",c);cfg=c;cfgSrc=JSON.stringify(c)}renderPads();closeEd()}}
   renderSteps();window.scrollTo(0,0);
 }
 function closeEd(){$("showEd").style.display="none";$("showList").style.display="";$("newShow").style.display="";editShow=null;renderShows();renderSettings()}
@@ -1141,26 +1177,25 @@ $("seSteps").addEventListener("click",e=>{
   if(a==="del")s.splice(k,1);
   renderSteps();
 });
-$("seAdd").onclick=()=>{const last=editShow.steps[editShow.steps.length-1];editShow.steps.push({scene:scenes[0].id,fade:last?last.fade:1000,hold:last?last.hold:2000});renderSteps()};
+$("seAdd").onclick=()=>{if(!scenes.length)return toast(t("needScene"));const last=editShow.steps[editShow.steps.length-1];editShow.steps.push({scene:scenes[0].id,fade:last?last.fade:1000,hold:last?last.hold:2000});renderSteps()};
 $("seCancel").onclick=closeEd;
 $("seSave").onclick=async()=>{
-  editShow.name=$("seName").value||"Show";editShow.loop=$("seLoop").checked;
-  if(!editShow.steps.length)return toast(t("needStep"));
-  const isNew=editShow._new;delete editShow._new;
-  if(isNew)shows.push(editShow);else shows[shows.findIndex(s=>s.id===editShow.id)]=editShow;
-  await post("/api/shows",shows);toast(t("showSaved"));closeEd();
+  const {_new,...sh}=editShow;sh.name=$("seName").value||"Show";sh.loop=$("seLoop").checked;
+  if(!sh.steps.length)return toast(t("needStep"));
+  const a=[...shows],i=a.findIndex(s=>s.id===sh.id);if(i<0)a.push(sh);else a[i]=sh;
+  await post("/api/shows",a);shows=a;renderPads();toast(t("showSaved"));closeEd();
 };
 
 /* ---------- Settings ---------- */
 function fxEnd(f){return f.start+f.channels.length-1}
-function overlaps(k){const f=cfg.fixtures[k];return cfg.fixtures.some((g,j)=>j!==k&&f.start<=fxEnd(g)&&g.start<=fxEnd(f))}
+function overlaps(k){const f=ed.fixtures[k];return ed.fixtures.some((g,j)=>j!==k&&f.start<=fxEnd(g)&&g.start<=fxEnd(f))}
 function renderSettings(){
   const TYPES=t("types");
-  $("fxList").innerHTML=cfg.fixtures.map((f,k)=>`<div class="fxc" data-x="${k}">
+  $("fxList").innerHTML=ed.fixtures.map((f,k)=>`<div class="fxc" data-x="${k}">
     <div style="display:grid;grid-template-columns:1fr 84px;gap:8px"><label class="f" style="margin:0"><span class="mut">${t("name")}</span><input type="text" data-g="name" value="${esc(f.name)}"></label>
       <label class="f" style="margin:0"><span class="mut">${t("start")}</span><input type="number" data-g="start" min="1" max="512" value="${f.start}"></label></div>
     <div class="row mut" style="margin-top:6px"><span class="grow">DMX ${f.start}–${fxEnd(f)} · ${f.channels.length} ${t("channels")}</span>
-      <button class="b s" data-ed="${k}">${openFx===k?t("chOpen"):t("chClosed")}</button>${cfg.fixtures.length>1?`<button class="b s d" data-delf="${k}">✕</button>`:""}</div>
+      <button class="b s" data-ed="${k}">${openFx===k?t("chOpen"):t("chClosed")}</button>${ed.fixtures.length>1?`<button class="b s d" data-delf="${k}">✕</button>`:""}</div>
     ${["pan","tilt"].every(x=>f.channels.some(c=>c.type===x))?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label class="f" style="margin:0"><span class="mut">${t("panDeg")}</span><input type="number" data-g="panDeg" min="90" max="720" value="${f.panDeg||450}"></label>
       <label class="f" style="margin:0"><span class="mut">${t("tiltDeg")}</span><input type="number" data-g="tiltDeg" min="90" max="360" value="${f.tiltDeg||180}"></label></div>`:""}
     ${overlaps(k)?`<div class="warn">${t("overlap")}</div>`:""}
@@ -1169,15 +1204,15 @@ function renderSettings(){
       <div class="chr2">${t("def")} <input type="number" min="0" max="255" data-f="def" value="${c.def}"><label class="row" style="gap:4px"><input type="checkbox" data-f="fade" ${c.fade?"checked":""}>${t("fades")}</label><span class="grow"></span><button class="b s d" data-del="${i}">✕</button></div></div>`).join("")}
       <div class="row"><button class="b s" data-chadd="${k}">${t("addCh")}</button><button class="b s" data-chtype="${k}">${t("loadType")}</button><button class="b s" data-tysave="${k}">${t("saveType")}</button></div></div>`:""}
   </div>`).join("");
-  $("cAuto").innerHTML=`<option value="">${t("none")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===cfg.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
-  $("cApS").value=cfg.apSsid;$("cApP").value=cfg.apPass;$("cStS").value=cfg.staSsid;$("cStP").value=cfg.staPass;$("cHost").value=cfg.host;
-  $("cArt").checked=cfg.artnet;$("cUni").value=cfg.artnetUni;
+  $("cAuto").innerHTML=`<option value="">${t("none")}</option>`+shows.map(s=>`<option value="${s.id}" ${s.id===ed.autoplay?"selected":""}>${esc(s.name)}</option>`).join("");
+  $("cApS").value=ed.apSsid;$("cApP").value=ed.apPass;$("cStS").value=ed.staSsid;$("cStP").value=ed.staPass;$("cHost").value=ed.host;
+  $("cArt").checked=ed.artnet;$("cUni").value=ed.artnetUni;
   $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");
   $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;
 }
 $("langSeg").addEventListener("click",e=>{const l=e.target.dataset.l;if(!l)return;lang=l;localStorage.lang=l;applyI18n();if(cfg)renderAll()});
 $("fxList").addEventListener("change",e=>{
-  const x=e.target.closest(".fxc");if(!x)return;const f=cfg.fixtures[x.dataset.x];
+  const x=e.target.closest(".fxc");if(!x)return;const f=ed.fixtures[x.dataset.x];
   const g=e.target.dataset.g;
   if(g==="name")f.name=e.target.value;
   else if(g==="start"){f.start=Math.max(1,Math.min(512,+e.target.value||1));renderSettings();return}
@@ -1186,9 +1221,9 @@ $("fxList").addEventListener("change",e=>{
   if(k==="fade")c.fade=e.target.checked;else if(k==="def")c.def=Math.max(0,Math.min(255,+e.target.value||0));else c[k]=e.target.value;
 });
 $("fxList").addEventListener("click",e=>{
-  const d=e.target.dataset,x=e.target.closest(".fxc");if(!x)return;const f=cfg.fixtures[x.dataset.x];
+  const d=e.target.dataset,x=e.target.closest(".fxc");if(!x)return;const f=ed.fixtures[x.dataset.x];
   if(d.ed!==undefined){openFx=openFx===+d.ed?-1:+d.ed}
-  else if(d.delf!==undefined){if(!confirm(t("confirmDelFx",f.name)))return;cfg.fixtures.splice(+d.delf,1);fixMap.splice(+d.delf,1);openFx=-1}
+  else if(d.delf!==undefined){if(!confirm(t("confirmDelFx",f.name)))return;ed.fixtures.splice(+d.delf,1);fixMap.splice(+d.delf,1);openFx=-1}
   else if(d.del!==undefined){if(f.channels.length<=1)return;f.channels.splice(+d.del,1)}
   else if(d.chadd!==undefined){if(f.channels.length>=32)return toast(t("max32"));f.channels.push({name:`${t("channel")} ${f.channels.length+1}`,type:"generic",def:0,fade:true})}
   else if(d.chtype!==undefined){openTypes(+d.chtype);return}
@@ -1198,8 +1233,8 @@ $("fxList").addEventListener("click",e=>{
 });
 // Start address for a new fixture with n channels: after the last one, or else the first gap that fits (0 = none)
 function nextAddr(n){
-  const free=a=>a+n-1<=512&&cfg.fixtures.every(f=>a>fxEnd(f)||a+n-1<f.start);
-  const end=cfg.fixtures.reduce((a,f)=>Math.max(a,fxEnd(f)+1),1);
+  const free=a=>a+n-1<=512&&ed.fixtures.every(f=>a>fxEnd(f)||a+n-1<f.start);
+  const end=ed.fixtures.reduce((a,f)=>Math.max(a,fxEnd(f)+1),1);
   if(free(end))return end;
   for(let a=1;a+n-1<=512;a++)if(free(a))return a;
   return 0;
@@ -1209,32 +1244,32 @@ function copyCh(ch){return JSON.parse(JSON.stringify(ch))}
 function ranges(o){const r={};for(const k of ["panDeg","tiltDeg"])if(o[k])r[k]=o[k];return r}
 function addFixture(name,src){   // src: a fixture or a type
   const ch=src.channels;
-  if(cfg.fixtures.length>=16)return toast(t("max16"));
+  if(ed.fixtures.length>=16)return toast(t("max16"));
   const start=nextAddr(ch.length);if(!start)return toast(t("noAddr"));
-  const used=x=>cfg.fixtures.some(f=>f.name===x);
+  const used=x=>ed.fixtures.some(f=>f.name===x);
   let n=name,k=2;if(used(n)||used(name+" 1"))do n=`${name} ${k++}`;while(used(n));
-  cfg.fixtures.push({name:n,start,...ranges(src),channels:copyCh(ch)});fixMap.push(-1);renderSettings();toast(t("added"));
+  ed.fixtures.push({name:n,start,...ranges(src),channels:copyCh(ch)});fixMap.push(-1);renderSettings();toast(t("added"));
 }
 $("fxAdd").onclick=()=>openTypes(-1);
-$("fxDup").onclick=()=>{const l=cfg.fixtures[cfg.fixtures.length-1];addFixture(l.name.replace(/ \d+$/,"")||t("fixture"),l)};
+$("fxDup").onclick=()=>{const l=ed.fixtures[ed.fixtures.length-1];addFixture(l.name.replace(/ \d+$/,"")||t("fixture"),l)};
 
 /* Fixture types */
 let tyFor=-1,tyShown=[];   // fixture whose type is being changed (-1 = adding a new one); the types listed in the sheet
 function openTypes(k){tyFor=k;renderTypes();$("tySheet").classList.add("on");$("tySheet").firstElementChild.scrollTop=0}
 function closeTypes(){$("tySheet").classList.remove("on")}
 function renderTypes(){
-  const own=cfg.types.length,T=t("types");
-  tyShown=[...cfg.types,...builtinTypes()];
+  const own=ed.types.length,T=t("types");
+  tyShown=[...ed.types,...builtinTypes()];
   const row=(y,k)=>`<div class="li"><button class="ty" data-pick="${k}"><b>${esc(y.name)}</b><span class="mut">${y.channels.length} ${t("channels")}: ${y.channels.map(c=>esc(c.type==="generic"?c.name:T[c.type]||c.name)).join(", ")}</span></button>${k<own?`<button class="b s" data-ren="${k}">✎</button><button class="b s d" data-dely="${k}">✕</button>`:""}</div>`;
-  $("tyTitle").textContent=tyFor<0?t("pickNew"):t("pickChange",cfg.fixtures[tyFor].name);
+  $("tyTitle").textContent=tyFor<0?t("pickNew"):t("pickChange",ed.fixtures[tyFor].name);
   $("tyList").innerHTML=`<h3>${t("ownTypes")}</h3>${own?tyShown.slice(0,own).map(row).join(""):`<p class="mut">${t("noTypes")}</p>`}
     <h3>${t("builtin")}</h3><p class="mut" style="margin:4px 0 0">${t("typicalNote")}</p>${tyShown.slice(own).map((y,k)=>row(y,k+own)).join("")}`;
 }
 function saveType(f){
   const n=(prompt(t("typeName"),f.name)||"").trim();if(!n)return;
-  const y={name:n,...ranges(f),channels:copyCh(f.channels)},k=cfg.types.findIndex(x=>x.name===n);
-  if(k>=0){if(!confirm(t("confirmOverType",n)))return;cfg.types[k]=y}
-  else{if(cfg.types.length>=MAXTYPES)return toast(t("maxTypes"));cfg.types.push(y)}
+  const y={name:n,...ranges(f),channels:copyCh(f.channels)},k=ed.types.findIndex(x=>x.name===n);
+  if(k>=0){if(!confirm(t("confirmOverType",n)))return;ed.types[k]=y}
+  else{if(ed.types.length>=MAXTYPES)return toast(t("maxTypes"));ed.types.push(y)}
   toast(t("typeSaved"));
 }
 $("tyClose").onclick=closeTypes;
@@ -1244,32 +1279,46 @@ $("tyList").addEventListener("click",e=>{
   if(d.pick!==undefined){
     const y=tyShown[d.pick];
     if(tyFor<0)addFixture(y.name,y);
-    else{const f=cfg.fixtures[tyFor];if(!confirm(t("confirmLoadType",f.name,y.name)))return;delete f.panDeg;delete f.tiltDeg;Object.assign(f,ranges(y));f.channels=copyCh(y.channels);renderSettings();toast(t("changed"))}
+    else{const f=ed.fixtures[tyFor];if(!confirm(t("confirmLoadType",f.name,y.name)))return;delete f.panDeg;delete f.tiltDeg;Object.assign(f,ranges(y));f.channels=copyCh(y.channels);renderSettings();toast(t("changed"))}
     closeTypes();
   }else if(d.ren!==undefined){
-    const y=cfg.types[d.ren],n=(prompt(t("newName"),y.name)||"").trim();if(!n||n===y.name)return;
-    const o=cfg.types.findIndex(x=>x.name===n);
-    if(o>=0){if(!confirm(t("confirmOverType",n)))return;cfg.types.splice(o,1)}
+    const y=ed.types[d.ren],n=(prompt(t("newName"),y.name)||"").trim();if(!n||n===y.name)return;
+    const o=ed.types.findIndex(x=>x.name===n);
+    if(o>=0){if(!confirm(t("confirmOverType",n)))return;ed.types.splice(o,1)}
     y.name=n;renderTypes();toast(t("changed"));
   }else if(d.dely!==undefined){
-    if(!confirm(t("confirmDelType",cfg.types[d.dely].name)))return;cfg.types.splice(+d.dely,1);renderTypes();toast(t("changed"));
+    if(!confirm(t("confirmDelType",ed.types[d.dely].name)))return;ed.types.splice(+d.dely,1);renderTypes();toast(t("changed"));
   }
 });
+// The fields below the fixtures go into ed as they are typed, so drawing the tab again does not lose them
+function readForm(){
+  ed.autoplay=$("cAuto").value;ed.apSsid=$("cApS").value;ed.apPass=$("cApP").value;ed.staSsid=$("cStS").value;ed.staPass=$("cStP").value;ed.host=$("cHost").value;
+  ed.artnet=$("cArt").checked;ed.artnetUni=Math.max(0,Math.min(32767,Math.round(+$("cUni").value)||0));
+}
+["cAuto","cApS","cApP","cStS","cStP","cHost","cArt","cUni"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,readForm)));
+const bytes=x=>new Blob([x]).size;
 $("cSave").onclick=async()=>{
-  cfg.autoplay=$("cAuto").value;
-  cfg.apSsid=$("cApS").value.trim()||"BeamPad";cfg.apPass=$("cApP").value;
-  if(cfg.apPass&&cfg.apPass.length<8)return toast(t("pass8"));
-  cfg.staSsid=$("cStS").value.trim();cfg.staPass=$("cStP").value;cfg.host=$("cHost").value.trim()||"beampad";
-  cfg.artnet=$("cArt").checked;cfg.artnetUni=Math.max(0,+$("cUni").value||0);
-  if(total()>512)return toast(t("max512"));
-  if(new Blob([JSON.stringify(cfg)]).size>60000)return toast(t("tooBig"));   // the firmware refuses larger uploads
-  const map=Array.from({length:fixN},(x,k)=>fixMap.indexOf(k));
-  if(map.some((x,k)=>x!==k))await remapFixtures(map);   // before the config, as that may restart the ESP32
-  fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;
-  const j=await post("/api/config",cfg);
+  readForm();
+  const c=copyCh(ed);
+  c.apSsid=c.apSsid.trim()||"BeamPad";c.staSsid=c.staSsid.trim();
+  c.host=c.host.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/gi,"-").slice(0,32).replace(/^-+|-+$/g,"")||"beampad";   // it becomes a web address
+  if(c.apPass&&(c.apPass.length<8||bytes(c.apPass)>63))return toast(t("pass8"));
+  if(bytes(c.apSsid)>32||bytes(c.staSsid)>32)return toast(t("ssid32"));
+  if(c.fixtures.reduce((a,f)=>a+f.channels.length,0)>512)return toast(t("max512"));
+  if(bytes(JSON.stringify(c))>60000)return toast(t("tooBig"));   // the firmware refuses larger uploads
+  const b=$("cSave"),map=Array.from({length:fixN},(x,k)=>fixMap.indexOf(k));
+  let j,run=null;b.disabled=true;
+  try{
+    await rollback();
+    if(map.some((x,k)=>x!==k))run=await remapFixtures(map);   // before the config, as that may restart the ESP32
+    j=await post("/api/config",c);
+  }catch(e){try{await rollback()}catch(x){}return}
+  finally{b.disabled=false}
+  cfg=c;cfgSrc=JSON.stringify(c);edit();
   calcOffs();vals=defVals();lastLocal=0;
   sel=sel.filter(i=>i<cfg.fixtures.length);if(!sel.length)sel=[0];
-  renderAll();
+  if(run)setFx(run);
+  renderAll();send({c:"state"});
   toast(j.restart?t("restarting"):t("settingsSaved"));
 };
 $("exp").onclick=()=>{
@@ -1279,17 +1328,17 @@ $("exp").onclick=()=>{
 $("impB").onclick=()=>$("imp").click();
 $("imp").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());
-    if(!confirm(t("confirmImport")))return;
-    if(d.config)await post("/api/config",d.config);
-    if(d.groups)await post("/api/groups",d.groups);
-    if(d.pals)await post("/api/palettes",d.pals);
-    if(d.scenes)await post("/api/scenes",d.scenes);
-    if(d.shows)await post("/api/shows",d.shows);
-    if(d.pads)await post("/api/pads",d.pads);
-    toast(t("restored"));setTimeout(load,1500);
-  }catch(x){toast(t("badFile"))}
   e.target.value="";
+  let d;try{d=JSON.parse(await f.text())}catch(x){}
+  const lists=["groups","pals","scenes","shows","pads"];
+  if(!d||typeof d!=="object"||!(d.config||d.scenes)||d.config&&!(Array.isArray(d.config.fixtures)&&d.config.fixtures.length)||lists.some(k=>d[k]&&!Array.isArray(d[k])))return toast(t("badFile"));
+  if(!confirm(t("confirmImport")))return;
+  try{
+    for(const k of lists)if(d[k])await post("/api/"+(k==="pals"?"palettes":k),d[k]);
+    if(d.config)await post("/api/config",d.config);   // the last one, as it may restart the ESP32
+    toast(t("restored"));
+  }catch(x){}   // post() has shown the error
+  setTimeout(reload,1500);
 };
 /* Firmware update over WiFi */
 $("upB").onclick=()=>$("upF").click();

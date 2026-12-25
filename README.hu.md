@@ -22,6 +22,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - Art-Net bemenet: ha kell, a QLC+ is tudja vezérelni WiFi-n keresztül
 - programfrissítés WiFi-n, a felületről vagy az Arduino IDE-ből (kábel nélkül)
 - biztonsági mentés letöltése és visszatöltése (.json)
+- több telefon egyszerre: amit az egyiken elmentesz, megjelenik a többin is
 - kétnyelvű felület (magyar / angol), a telefon nyelvéhez igazodik, a Beállításokban váltható
 
 **Alapértelmezett lámpa:** 13 csatornás „super mini moving head” (gyári leírás szerint):
