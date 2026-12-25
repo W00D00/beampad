@@ -335,7 +335,12 @@ input:disabled{opacity:.4}
 </nav>
 <div class="sheet" id="tySheet"><div>
   <div class="row"><h2 class="grow" id="tyTitle"></h2><button class="b s" id="tyClose" data-i18n="cancel"></button></div>
-  <div id="tyList"></div>
+  <div id="tyMain">
+    <button class="b" id="qxB" style="width:100%;margin-top:12px" data-i18n="qxLoad"></button><input type="file" id="qxF" style="display:none">
+    <p class="mut" style="margin:8px 0 0" data-i18n="qxHelp"></p>
+    <div id="tyList"></div>
+  </div>
+  <div id="qxModes" style="display:none"></div>
 </div></div>
 <div class="sheet" id="plSheet"><div>
   <div class="row"><h2 class="grow" id="plTitle"></h2><button class="b s" id="plClose" data-i18n="padDone"></button></div>
@@ -416,6 +421,7 @@ staOk:(ip,h)=>`Home WiFi: connected, IP: ${ip} (or http://${h}.local)`,staFail:"
 confirmDelFx:n=>`Delete ${n}? (After “Save settings” its values in scenes and palettes are lost too.)`,max32:"At most 32 channels",channel:"Channel",
 pickNew:"Which fixture type?",pickChange:n=>`New type for ${n}`,ownTypes:"My types",builtin:"Built-in types",
 noTypes:"None yet. Set up a fixture's channels, then tap “Save as type”.",typicalNote:"Typical channel orders. Check them against your fixture's manual, as makers differ.",
+qxLoad:"Load a fixture profile (.qxf)",qxHelp:"QLC+ fixture files. There are more than a thousand, see the manual for where to get them.",qxPick:"Which mode is set on the fixture?",qxBad:"This is not a QLC+ fixture profile (.qxf)",qxNote:"Compare the channels with the fixture's manual, as profiles can contain mistakes.",qxMany:"More than 32 channels: BeamPad cannot use this mode",qxCells:"It has several heads or segments: the pad and the color buttons control the first one, the others have sliders under All channels.",qxBack:"◀ Back",
 typeName:"Type name:",typeSaved:"Type added – tap “Save settings” to keep it",confirmOverType:n=>`There is already a type called ${n}. Overwrite it?`,
 confirmDelType:n=>`Delete the type ${n}? (Fixtures already using it stay as they are.)`,maxTypes:"At most 20 own types",
 confirmLoadType:(f,n)=>`Replace the channel map of ${f} with ${n}? Scenes saved with the old map may look wrong.`,
@@ -491,6 +497,7 @@ staOk:(ip,h)=>`Otthoni WiFi: csatlakozva, IP: ${ip} (vagy http://${h}.local)`,st
 confirmDelFx:n=>`Törlöd: ${n}? (A „Beállítások mentése” után a jelenetekben és palettákban elmentett értékei is elvesznek.)`,max32:"Legfeljebb 32 csatorna",channel:"Csatorna",
 pickNew:"Milyen típusú a lámpa?",pickChange:n=>`Új típus ehhez: ${n}`,ownTypes:"Saját típusok",builtin:"Beépített típusok",
 noTypes:"Még nincs. Állítsd be egy lámpa csatornáit, majd nyomd meg a „Mentés típusként” gombot.",typicalNote:"Tipikus csatornasorrendek. Vesd össze a lámpád leírásával, mert gyártónként eltérhet.",
+qxLoad:"Lámpaprofil betöltése (.qxf)",qxHelp:"A QLC+ program lámpafájljai. Több mint ezer van belőlük, a kézikönyv leírja, honnan töltheted le.",qxPick:"Melyik mód van a lámpán beállítva?",qxBad:"Ez nem QLC+ lámpaprofil (.qxf)",qxNote:"Vesd össze a csatornákat a lámpa leírásával, mert a profilokban lehet hiba.",qxMany:"Több mint 32 csatorna: ezt a módot a BeamPad nem tudja kezelni",qxCells:"Több feje vagy szegmense van: a pad és a színgombok az elsőt vezérlik, a többit az Összes csatorna csúszkáival állíthatod.",qxBack:"◀ Vissza",
 typeName:"Típus neve:",typeSaved:"Típus hozzáadva – a „Beállítások mentése” gombbal őrizd meg",confirmOverType:n=>`Már van ilyen típus: ${n}. Felülírod?`,
 confirmDelType:n=>`Törlöd ezt a típust: ${n}? (A már felvett lámpák nem változnak.)`,maxTypes:"Legfeljebb 20 saját típus",
 confirmLoadType:(f,n)=>`Lecseréled a csatornakiosztást? ${f} → ${n}. A régi kiosztással mentett jelenetek hibásak lehetnek.`,
@@ -1303,7 +1310,7 @@ $("fxDup").onclick=()=>{const l=ed.fixtures[ed.fixtures.length-1];addFixture(l.n
 
 /* Fixture types */
 let tyFor=-1,tyShown=[];   // fixture whose type is being changed (-1 = adding a new one); the types listed in the sheet
-function openTypes(k){tyFor=k;renderTypes();$("tySheet").classList.add("on");$("tySheet").firstElementChild.scrollTop=0}
+function openTypes(k){tyFor=k;qxShow(null);renderTypes();$("tySheet").classList.add("on");$("tySheet").firstElementChild.scrollTop=0}
 function closeTypes(){$("tySheet").classList.remove("on")}
 function renderTypes(){
   const own=ed.types.length,T=t("types");
@@ -1312,6 +1319,12 @@ function renderTypes(){
   $("tyTitle").textContent=tyFor<0?t("pickNew"):t("pickChange",ed.fixtures[tyFor].name);
   $("tyList").innerHTML=`<h3>${t("ownTypes")}</h3>${own?tyShown.slice(0,own).map(row).join(""):`<p class="mut">${t("noTypes")}</p>`}
     <h3>${t("builtin")}</h3><p class="mut" style="margin:4px 0 0">${t("typicalNote")}</p>${tyShown.slice(own).map((y,k)=>row(y,k+own)).join("")}`;
+}
+// Adds a fixture of this type, or changes the type of the one the sheet was opened for
+function useType(y){
+  if(tyFor<0)addFixture(y.name,y);
+  else{const f=ed.fixtures[tyFor];if(!confirm(t("confirmLoadType",f.name,y.name)))return false;delete f.panDeg;delete f.tiltDeg;Object.assign(f,ranges(y));f.channels=copyCh(y.channels);renderSettings();toast(t("changed"))}
+  closeTypes();return true;
 }
 function saveType(f){
   const n=(prompt(t("typeName"),f.name)||"").trim();if(!n)return;
@@ -1324,12 +1337,8 @@ $("tyClose").onclick=closeTypes;
 $("tySheet").addEventListener("click",e=>{if(e.target===$("tySheet"))closeTypes()});
 $("tyList").addEventListener("click",e=>{
   const d=e.target.dataset;
-  if(d.pick!==undefined){
-    const y=tyShown[d.pick];
-    if(tyFor<0)addFixture(y.name,y);
-    else{const f=ed.fixtures[tyFor];if(!confirm(t("confirmLoadType",f.name,y.name)))return;delete f.panDeg;delete f.tiltDeg;Object.assign(f,ranges(y));f.channels=copyCh(y.channels);renderSettings();toast(t("changed"))}
-    closeTypes();
-  }else if(d.ren!==undefined){
+  if(d.pick!==undefined)useType(tyShown[d.pick]);
+  else if(d.ren!==undefined){
     const y=ed.types[d.ren],n=(prompt(t("newName"),y.name)||"").trim();if(!n||n===y.name)return;
     const o=ed.types.findIndex(x=>x.name===n);
     if(o>=0){if(!confirm(t("confirmOverType",n)))return;ed.types.splice(o,1)}
@@ -1337,6 +1346,80 @@ $("tyList").addEventListener("click",e=>{
   }else if(d.dely!==undefined){
     if(!confirm(t("confirmDelType",ed.types[d.dely].name)))return;ed.types.splice(+d.dely,1);renderTypes();toast(t("changed"));
   }
+});
+/* Fixture profiles of QLC+ (.qxf, an XML file): every mode becomes a type */
+const QX_COL={Red:"red",Green:"green",Blue:"blue",White:"white",Amber:"amber",UV:"uv"};
+// One channel -> {name, type, def, fade}. The preset tells what it does; older files only have a group and a color.
+function qxChannel(c){
+  const kid=n=>[...c.children].find(e=>e.localName===n),g=kid("Group"),P=c.getAttribute("Preset")||"",name=(c.getAttribute("Name")||"").trim();
+  const group=g?g.textContent.trim():"",fine=/Fine$/.test(P)||!!g&&g.getAttribute("Byte")==="1",col=kid("Colour")?kid("Colour").textContent.trim():"";
+  const caps=[...c.children].filter(e=>e.localName==="Capability").map(e=>({a:+e.getAttribute("Min")||0,b:+e.getAttribute("Max")||0,p:e.getAttribute("Preset")||"",s:e.textContent.trim()}));
+  let type="generic",m;
+  if(/^PositionPan/.test(P)||!P&&group==="Pan")type=fine?"panfine":"pan";
+  else if(/^PositionTilt/.test(P)||!P&&group==="Tilt")type=fine?"tiltfine":"tilt";
+  else if(fine);                                                           // the fine half of anything else stays a plain slider
+  else if(/^((red|green|blue)[ -]*)?lasers?([ -]*(on|off|dimmer|dimming|intensity|on ?\/ ?off|source on|red|green|blue|\d))?$/i.test(name.replace(":","")))type="laser";
+  else if((m=/^Intensity(Red|Green|Blue|White|Amber|UV)$/.exec(P)))type=QX_COL[m[1]];
+  else if(/^Intensity(Master)?Dimmer$/.test(P))type="dimmer";
+  else if(P==="ShutterStrobeSlowFast"||P==="ShutterStrobeFastSlow"||group==="Shutter")type=/iris/i.test(name)?"generic":"strobe";
+  else if(/^Speed(PanTilt|Pan|Tilt)/.test(P)||group==="Speed"&&/pan|tilt|p\s*\/\s*t|x\s*\/\s*y|movement|moving/i.test(name))type="speed";
+  else if(!P&&group==="Intensity")type=QX_COL[col]||(!col||col==="Generic"?"dimmer":"generic");
+  else if(!P&&group==="Colour"||P==="ColorWheel"||P==="ColorMacro")type="color";
+  else if(!P&&group==="Gobo"&&!/rot|index|speed|shake/i.test(name)||P==="GoboWheel"||P==="GoboMacro")type="gobo";
+  else if(group==="Maintenance"||group==="Effect")type="function";
+  const own=c.getAttribute("Default"),light=["dimmer","laser",...Object.values(QX_COL)].includes(type);
+  let def=type==="pan"||type==="tilt"?128:own===null&&/^Speed(PanTilt|Pan|Tilt)SlowFast$/.test(P)?255:light||own===null?0:Math.max(0,Math.min(255,Math.round(+own)||0)),open=0;
+  if(type==="strobe"){                                                     // many shutters are closed at 0
+    const o=caps.find(x=>x.p==="ShutterOpen")||caps.find(x=>/^(shutter |led )?open|no strobe|strobe off/i.test(x.s));
+    open=o&&o.a>0?Math.min(255,Math.round((o.a+o.b)/2)):0;if(own!==null)open=def;def=0;
+  }
+  return {name:name.slice(0,40)||t("types")[type],type,def,fade:light&&type!=="laser"||/^(pan|tilt)/.test(type),open};
+}
+function parseQxf(text){
+  const d=new DOMParser().parseFromString(text,"application/xml"),R=d.documentElement;
+  if(!R||R.localName!=="FixtureDefinition")return null;
+  const kids=(e,n)=>[...e.children].filter(x=>x.localName===n),txt=n=>kids(R,n)[0]?kids(R,n)[0].textContent.trim():"";
+  const chans={};kids(R,"Channel").forEach(c=>chans[c.getAttribute("Name")]=c);
+  const title=[txt("Manufacturer"),txt("Model")].filter(Boolean).join(" ").slice(0,40)||t("fixture"),all=kids(R,"Mode");
+  const deg=(m,k,a,b)=>{for(const p of [...kids(m,"Physical"),...kids(R,"Physical")])for(const f of kids(p,"Focus")){const v=Math.round(+f.getAttribute(k));if(v>0)return Math.max(a,Math.min(b,v))}return 0};
+  const modes=all.map(m=>{
+    const list=kids(m,"Channel").sort((a,b)=>a.getAttribute("Number")-b.getAttribute("Number")).map(c=>c.textContent);
+    const ch=list.map(n=>{const c=chans[n]||[...Object.values(chans)].find(x=>x.getAttribute("Name").trim()===n.trim());return c?qxChannel(c):{name:n.trim().slice(0,40),type:"generic",def:0,fade:false,open:0}});
+    const has=x=>ch.some(c=>c.type===x),rgb=Object.values(QX_COL).some(has),n=x=>ch.filter(c=>c.type===x).length;
+    let dims=0;
+    const channels=ch.map(({open,...c})=>{
+      if(c.type==="strobe"&&(rgb||has("dimmer")))c.def=open;               // without a dimmer or colors an open shutter would light up at once
+      if(c.type==="dimmer"&&dims++&&rgb)c.def=255;                         // further dimmers (of segments) stay open, the first one is the main one
+      return c;
+    });
+    const o={name:title+(all.length>1?" · "+(m.getAttribute("Name")||"").trim().slice(0,24):""),mode:(m.getAttribute("Name")||"").trim(),channels,cells:n("pan")>1||n("red")>1||n("white")>1&&n("red")<1};
+    if(has("pan")&&deg(m,"PanMax",90,720))o.panDeg=deg(m,"PanMax",90,720);
+    if(has("tilt")&&deg(m,"TiltMax",90,360))o.tiltDeg=deg(m,"TiltMax",90,360);
+    return o;
+  }).filter(m=>m.channels.length);
+  return modes.length?{title,modes}:null;
+}
+let qx=null;
+function qxShow(q){
+  qx=q;$("tyMain").style.display=q?"none":"";$("qxModes").style.display=q?"":"none";if(!q)return;
+  const T=t("types");
+  $("qxModes").innerHTML=`<h3>${esc(q.title)}</h3><p style="margin:6px 0 0"><b>${t("qxPick")}</b></p><p class="mut" style="margin:4px 0 0">${t("qxNote")}</p>`+q.modes.map((m,k)=>{
+    const big=m.channels.length>32;
+    return `<div class="li"><button class="ty" data-qx="${k}" ${big?"disabled":""}><b>${esc(m.mode||q.title)} · ${m.channels.length} ${t("channels")}</b><span class="mut">${big?t("qxMany"):m.channels.map((c,i)=>`${i+1} ${esc(c.name)}`+(c.type==="generic"||T[c.type].toLowerCase()===c.name.toLowerCase()?"":` (${T[c.type]})`)).join(", ")+(m.cells?`<br>⚠ ${t("qxCells")}`:"")}</span></button></div>`}).join("")+`<button class="b s" id="qxBk" style="margin-top:12px">${t("qxBack")}</button>`;
+  $("tySheet").firstElementChild.scrollTop=0;
+}
+$("qxB").onclick=()=>$("qxF").click();
+$("qxF").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  let q=null;try{if(f.size<3e6)q=parseQxf(await f.text())}catch(x){}
+  if(q)qxShow(q);else toast(t("qxBad"));
+};
+$("qxModes").addEventListener("click",e=>{
+  if(e.target.id==="qxBk")return qxShow(null);
+  const k=e.target.dataset.qx;if(k===undefined||!qx)return;
+  const m=qx.modes[k],y={name:m.name,...ranges(m),channels:copyCh(m.channels)},i=ed.types.findIndex(x=>x.name===y.name);
+  if(!useType(y))return;
+  if(i>=0)ed.types[i]=y;else if(ed.types.length<MAXTYPES)ed.types.push(y);  // kept for the next fixture of the same kind, if there is room
 });
 // The fields below the fixtures go into ed as they are typed, so drawing the tab again does not lose them
 function readForm(){

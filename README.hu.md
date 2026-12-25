@@ -9,6 +9,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - **több lámpa**, mindegyik saját DMX címmel és csatornakiosztással. Egyenként vagy egyszerre („Mind”) vezérelhetők.
 - **csoportok és legyező**: egy koppintással több lámpát jelölsz ki, és egy csúszkával egyenletesen szétnyitod a fényüket vagy a színeiket
 - **lámpatípusok**: új lámpánál listából választhatsz a beépített típusok közül, és a saját csatornakiosztásaidat is elmentheted elnevezett típusként
+- **lámpaprofilok betöltése**: a QLC+ több mint 1700 lámpafájlja (`.qxf`) közvetlenül beolvasható
 - jelenetek mentése, előhívás áttűnéssel (0–5 mp)
 - show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
 - **paletták**: csak egy pozíciót vagy csak egy színt mentesz el, és szabadon kevered őket; a palettával készült jelenetek követik, ha megváltoztatod
@@ -158,7 +159,7 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 
 Csak egy böngésző kell hozzá, számítógépen vagy telefonon. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
 
-1. **Töltsd le a fájlt**, amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. Ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
+1. **Töltsd le a fájlt**, amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. A zipben is benne vannak, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
 2. **Csatlakozz a `BeamPad` WiFi-re** (alapból `beampad123` a jelszava). Ha azt írja, hogy nincs internet, maradj csatlakozva. Ha az ESP32 az otthoni WiFi-n is rajta van, maradhatsz azon is.
 3. **Nyisd meg a felületet** a böngészőben: **http://192.168.4.1** (otthoni WiFi-n: **http://beampad.local**).
 4. Menj a **Beállítások** fülre, és görgess le a **Program frissítése** részhez.
@@ -212,7 +213,7 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 6. **Show-k** fül → **Új show** → állítsd be a jeleneteket, az áttűnési és a kitartási időket → Mentés → ▶
 7. Ha bekapcsoláskor magától el kell indulnia: *Beállítások → Induláskor*. Itt választhatod az utolsó állapotot is.
 
-**Minden funkció részletes leírása, képekkel: [kézikönyv](docs/manual.hu.md).**
+**Minden funkció részletes leírása, képekkel: [kézikönyv](docs/manual.hu.md) ([PDF](docs/manual.hu.pdf)).**
 
 ---
 
@@ -233,7 +234,7 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 ## Fájlok
 
 - `beampad/main.cpp`: a firmware
-- `docs/`: kézikönyv magyarul és angolul
+- `docs/`: kézikönyv magyarul és angolul, PDF-ben is
 - `beampad/index_html.h`: a web felület, a `web/index.html`-ből generálva
 - `web/index.html`: a web felület forrása (magyar és angol nyelvű, a Beállításokban váltható). Ha módosítod, futtasd a `python3 tools/embed.py` parancsot, ami frissíti az `index_html.h`-t.
 - `wiring.hu.svg`: bekötési rajz (angolul: `wiring.svg`)

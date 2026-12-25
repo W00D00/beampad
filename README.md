@@ -9,6 +9,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - **Multiple fixtures**, each with its own DMX address and channel map; control them one by one or together (“All”)
 - **Groups and fans**: select several fixtures with one tap, and spread their beams or colors evenly with a slider
 - **Fixture types**: pick a new fixture from a list of built-in types, or save your own channel maps as named types
+- **Fixture profiles**: load any of the 1700+ fixture files (`.qxf`) of QLC+
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
 - **Palettes**: save just a position or just a color and mix them freely; scenes made with a palette follow it when you change it
@@ -156,7 +157,7 @@ Open the **Library Manager** (third icon, books) and install these three:
 
 All you need is a browser on a computer or phone, no cable and no Arduino IDE. If the ESP32 runs a version older than 1.7.0, update it once over USB first (3.4–3.6).
 
-1. **Download the file** while you have internet: `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32. Do not unpack or open it. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
+1. **Download the file** while you have internet: `beampad-X.Y.Z-esp32s3.bin` for the ESP32-S3 or `beampad-X.Y.Z-esp32.bin` for the classic ESP32. They are also in the zip, in the `firmware` folder. Do not unpack or open the `.bin` itself. On a computer it goes to the *Downloads* folder, on an iPhone to *Files → Downloads*.
 2. **Join the `BeamPad` WiFi** (default password `beampad123`). If it says there is no internet, stay connected. If the ESP32 is on your home WiFi too, you can stay on that instead.
 3. **Open the web app** in the browser: **http://192.168.4.1** (on the home WiFi: **http://beampad.local**).
 4. Go to the **Settings** tab and scroll down to **Firmware update**.
@@ -210,7 +211,7 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 6. **Shows** tab → **New show** → pick scenes, fade and hold times → Save → ▶
 7. To start a show automatically on power-up, or to go on with the last state: *Settings → On startup*.
 
-**Every feature in detail, with pictures: [user manual](docs/manual.md).**
+**Every feature in detail, with pictures: [user manual](docs/manual.md) ([PDF](docs/manual.pdf)).**
 
 ---
 
@@ -231,7 +232,7 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 ## Files
 
 - `beampad/main.cpp` – the firmware
-- `docs/` – user manual in English and Hungarian
+- `docs/` – user manual in English and Hungarian, also as PDF
 - `beampad/index_html.h` – the web UI, generated from `web/index.html`
 - `web/index.html` – web UI source (English and Hungarian). After editing run `python3 tools/embed.py` to regenerate `index_html.h`.
 - `wiring.svg` / `wiring.hu.svg` – wiring diagram (English / Hungarian)

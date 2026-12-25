@@ -2,7 +2,7 @@
 
 🇬🇧 English: [manual.md](manual.md)
 
-Verzió: 1.14.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
+Verzió: 1.15.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
 
 **Tartalom**
 
@@ -17,7 +17,7 @@ Verzió: 1.14.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md)
 9. [Show-k és a GO gomb](#9-show-k-és-a-go-gomb)
 10. [Mi történjen bekapcsoláskor](#10-mi-történjen-bekapcsoláskor)
 11. [Több lámpa](#11-több-lámpa)
-12. [Lámpatípusok](#12-lámpatípusok)
+12. [Lámpatípusok és lámpaprofilok](#12-lámpatípusok-és-lámpaprofilok)
 13. [Biztonsági mentés](#13-biztonsági-mentés)
 14. [Az ESP32 állapota](#14-az-esp32-állapota)
 15. [QLC+ használata](#15-qlc-használata)
@@ -147,9 +147,26 @@ Az utolsó állapot 3 másodperccel a változás után mentődik el, ezért az e
 
 *Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
 
-## 12. Lámpatípusok
+## 12. Lámpatípusok és lámpaprofilok
+
+<img src="img/hu-types.jpg" width="250" alt="Lámpatípusok"> <img src="img/hu-profile.jpg" width="250" alt="Lámpaprofil betöltése">
 
 A listában vannak beépített típusok (13 csatornás mini mozgófejes lámpa, 7 csatornás RGB és 8 csatornás RGBW LED PAR, sima RGB, RGBW és dimmer). Ezek tipikus csatornasorrendek, ezért vesd össze őket a lámpa leírásával. Más lámpához vedd fel a legközelebbi típust, javítsd ki a *Csatornák* résznél, majd nyomd meg a **Mentés típusként**, utána a **Beállítások mentése** gombot. Ettől kezdve a *Saját típusok* között szerepel (legfeljebb 20 lehet), ott át is nevezheted vagy törölheted. A *Típus cseréje* egy meglévő lámpa kiosztását cseréli le. A saját típusok a biztonsági mentésbe is bekerülnek.
+
+**Lámpaprofil betöltése:** a QLC+ nevű ingyenes program lámpafájljait (`.qxf`) a BeamPad is be tudja olvasni, így nem kell kézzel beírni a csatornákat. Több mint 1700 lámpához van ilyen.
+
+1. Még internettel töltsd le a lámpád fájlját a telefonra: [QLC+ lámpák a GitHubon](https://github.com/mcallegari/qlcplus/tree/master/resources/fixtures). Válaszd ki a gyártót, majd a lámpát, és nyomd meg a *Download raw file* gombot.
+2. Csatlakozz a BeamPadhez, és nyisd meg a *Beállítások → Lámpák → Új lámpa* listát.
+3. **Lámpaprofil betöltése (.qxf)**, majd válaszd ki a fájlt.
+4. Válaszd ki azt a módot, ami a lámpán is be van állítva. A csatornák számáról ismered fel.
+5. Állítsd be a kezdőcímet, és nyomd meg a **Beállítások mentése** gombot.
+
+A lámpa felkerül a listára, a típusa pedig a *Saját típusok* közé, ha van még hely (20). Jó tudni:
+
+- Próbáld végig a csúszkákat, mert a profilokban lehet hiba. A *Csatornák* résznél mindent átírhatsz.
+- 32 csatornánál nagyobb módot a BeamPad nem kezel.
+- Több fejű vagy szegmensű lámpánál a pad és a színgombok csak az elsőt vezérlik, a többihez az *Összes csatorna* csúszkái kellenek.
+- Ha a lámpának nincs fényerő- vagy színcsatornája, a fényt a *Strobo* csúszka nyitja ki, és a *Sötét* gomb nem tudja lekapcsolni.
 
 ## 13. Biztonsági mentés
 

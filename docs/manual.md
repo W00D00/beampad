@@ -2,7 +2,7 @@
 
 🇭🇺 Magyarul: [manual.hu.md](manual.hu.md)
 
-Version: 1.14.0. Wiring and installation are in the [README](../README.md).
+Version: 1.15.0. Wiring and installation are in the [README](../README.md).
 
 **Contents**
 
@@ -17,7 +17,7 @@ Version: 1.14.0. Wiring and installation are in the [README](../README.md).
 9. [Shows and the GO button](#9-shows-and-the-go-button)
 10. [What happens on power-up](#10-what-happens-on-power-up)
 11. [Multiple fixtures](#11-multiple-fixtures)
-12. [Fixture types](#12-fixture-types)
+12. [Fixture types and profiles](#12-fixture-types-and-profiles)
 13. [Backup](#13-backup)
 14. [ESP32 status](#14-esp32-status)
 15. [Using QLC+](#15-using-qlc)
@@ -147,9 +147,26 @@ The last state is saved 3 seconds after a change, so a more recent change can be
 
 *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
 
-## 12. Fixture types
+## 12. Fixture types and profiles
+
+<img src="img/en-types.jpg" width="250" alt="Fixture types"> <img src="img/en-profile.jpg" width="250" alt="Loading a fixture profile">
 
 The list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
+
+**Loading a fixture profile:** BeamPad can read the fixture files (`.qxf`) of the free program QLC+, so you do not have to type in the channels. There are more than 1700 of them.
+
+1. While you still have internet, download your fixture's file to the phone: [QLC+ fixtures on GitHub](https://github.com/mcallegari/qlcplus/tree/master/resources/fixtures). Pick the maker, then the fixture, and tap *Download raw file*.
+2. Connect to BeamPad and open *Settings → Fixtures → New fixture*.
+3. Tap **Load a fixture profile (.qxf)** and pick the file.
+4. Pick the mode that is set on the fixture. You can tell it by the number of channels.
+5. Set the start address and tap **Save settings**.
+
+The fixture is added to the list, and its type to *My types* if there is room (20). Good to know:
+
+- Try every slider, as profiles can contain mistakes. You can change everything under *Channels*.
+- BeamPad cannot use modes with more than 32 channels.
+- On fixtures with several heads or segments the pad and the color buttons control only the first one; use the sliders under *All channels* for the others.
+- If a fixture has no dimmer or color channel, the *Strobe* slider opens the light, and *Blackout* cannot turn it off.
 
 ## 13. Backup
 
