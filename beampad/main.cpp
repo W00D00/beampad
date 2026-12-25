@@ -41,7 +41,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.11.0"
+#define FW_VERSION "1.12.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -98,6 +98,7 @@ std::vector<Show> shows;
 std::vector<Pad> pads;
 std::vector<Palette> pals;
 String rawConfig, rawScenes = "[]", rawShows = "[]", rawPads = "[]", rawPals = "[]";
+String rawGroups = "[]";       // fixture groups: only used by the web UI, stored here for every phone
 
 // ---------------------------------------------------------------- Live state
 SemaphoreHandle_t mtx;
@@ -350,6 +351,11 @@ bool parsePals(const String &s, std::vector<Palette> &out) {
     if (p.id.length()) out.push_back(p);
   }
   return true;
+}
+
+bool isJsonArray(const String &s) {
+  JsonDocument d;
+  return !deserializeJson(d, s) && d.is<JsonArray>();
 }
 
 int findPal(const String &id)   { for (size_t i = 0; i < pals.size(); i++)   if (pals[i].id == id)   return i; return -1; }
@@ -1047,7 +1053,7 @@ void sendErr(AsyncWebServerRequest *r, const char *m) { r->send(400, "applicatio
 
 String dataJson() {
   String s = "{\"fw\":\"" FW_VERSION "\",\"config\":";
-  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads; s += ",\"pals\":"; s += rawPals;
+  s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads; s += ",\"pals\":"; s += rawPals; s += ",\"groups\":"; s += rawGroups;
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   s += ",\"chip\":\"" CONFIG_IDF_TARGET "\",\"otaMax\":"; s += p ? (uint32_t)p->size : 0;
@@ -1192,6 +1198,14 @@ void setupHttp() {
     sendOk(r);
   }, nullptr, collectBody);
 
+  server.on("/api/groups", HTTP_POST, [](AsyncWebServerRequest *r) {
+    String b = bodyOf(r);
+    if (!isJsonArray(b)) return sendErr(r, "invalid groups");
+    if (!writeFile("/groups.json", b)) return sendErr(r, "save failed");
+    lock(); rawGroups = b; unlock();
+    sendOk(r);
+  }, nullptr, collectBody);
+
   server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
 
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
@@ -1200,7 +1214,7 @@ void setupHttp() {
 
   server.on("/api/factory", HTTP_POST, [](AsyncWebServerRequest *r) {
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
-    LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json");
+    LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json"); LittleFS.remove("/groups.json");
     LittleFS.remove("/tempo.txt"); bpmSaveAt = 0;
     needRestart = true; restartAt = millis() + 800; sendOk(r);
   });
@@ -1241,6 +1255,8 @@ void setup() {
   rawShows = readFile("/shows.json", "[]");
   if (!parseShows(rawShows, shows)) { rawShows = "[]"; shows.clear(); }
 
+  rawGroups = readFile("/groups.json", "[]");
+  if (!isJsonArray(rawGroups)) rawGroups = "[]";
   rawPals = readFile("/pals.json", "[]");
   if (!parsePals(rawPals, pals)) { rawPals = "[]"; pals.clear(); }
   rawPads = readFile("/pads.json", "[]");

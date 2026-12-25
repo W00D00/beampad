@@ -7,6 +7,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 **Features**
 - Live control: pan/tilt touch pad (16-bit if the fixture has fine channels), dimmer, color buttons and a slider for every channel
 - **Multiple fixtures**, each with its own DMX address and channel map; control them one by one or together (“All”)
+- **Groups and fans**: select several fixtures with one tap, and spread their beams or colors evenly with a slider
 - **Fixture types**: pick a new fixture from a list of built-in types, or save your own channel maps as named types
 - Scenes with fade (0–5 s)
 - Shows: scenes chained together with per-step fade and hold times, looping
@@ -207,6 +208,15 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 7. To start a show automatically on power-up: *Settings → On startup*.
 
 **Multiple fixtures:** *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+
+**Groups:** select two or more fixtures at the top of the Live tab, then tap **＋ Group**. The group appears next to *All*; tapping it selects exactly those fixtures, on the Effects tab and in the pad editor too. Under **⋯** you can change, rename or delete groups (up to 20).
+
+**Fans** appear on the Live tab when at least two suitable fixtures are selected. The order of the fixture list decides who is on which side.
+- *Fan sideways* and *Fan up and down* turn the heads evenly away from the spot on the pad; the number is the angle of the outermost ones. Dragging the pad moves the whole fan, and an effect started on top runs around each head's own direction. The other end of the slider mirrors the fan. If the lamps point straight up, only *Fan up and down* is visible, because pan then just spins the beam.
+- *Color fan* runs from one color to another across the fixtures: pick a ready-made one, or set the two ends and tap **Apply**.
+- Scenes keep both kinds of fan, saved positions keep the position fan.
+
+When you delete a fixture and save the settings, the scenes, palettes, pads and groups of the other fixtures are renumbered automatically.
 
 **Fixture types:** the list has built-in types (13-channel mini moving head, 7-channel RGB and 8-channel RGBW LED PAR, plain RGB, RGBW and dimmer). These are typical channel orders, so check them against the fixture's manual. For anything else, add the closest type, correct it under *Channels*, then tap **Save as type** and **Save settings**. From then on it appears under *My types* (up to 20), where you can also rename or delete it. *Change type* replaces the channel map of an existing fixture. Your own types are part of the backup file.
 

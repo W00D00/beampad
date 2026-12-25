@@ -7,6 +7,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 **Tudás:**
 - élő vezérlés: pan/tilt egy érintőpaddal (16 bites finom mozgással), fényerő, színgombok, és minden csatorna külön csúszkán
 - **több lámpa**, mindegyik saját DMX címmel és csatornakiosztással. Egyenként vagy egyszerre („Mind”) vezérelhetők.
+- **csoportok és legyező**: egy koppintással több lámpát jelölsz ki, és egy csúszkával egyenletesen szétnyitod a fényüket vagy a színeiket
 - **lámpatípusok**: új lámpánál listából választhatsz a beépített típusok közül, és a saját csatornakiosztásaidat is elmentheted elnevezett típusként
 - jelenetek mentése, előhívás áttűnéssel (0–5 mp)
 - show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
@@ -209,6 +210,15 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 7. Ha bekapcsoláskor magától el kell indulnia: *Beállítások → Induláskor → automatikusan induló show*.
 
 **Több lámpa:** *Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
+
+**Csoportok:** jelölj ki legalább két lámpát az Élő fül tetején, majd nyomd meg a **＋ Csoport** gombot. A csoport a *Mind* mellett jelenik meg, és egy koppintással pontosan azokat a lámpákat jelöli ki, az Effektek fülön és a gyorsgombok szerkesztőjében is. A **⋯** alatt módosíthatod, átnevezheted vagy törölheted (legfeljebb 20 csoport).
+
+**Legyező:** az Élő fülön jelenik meg, ha legalább két arra alkalmas lámpa van kijelölve. A lámpák listájának sorrendje dönti el, melyik lámpa melyik szélre kerül.
+- A *Legyező oldalra* és a *Legyező fel-le* egyenletesen elfordítja a fejeket a padon beállított ponttól, a szám a két szélső lámpa szöge. A pad húzásával az egész legyező együtt mozog, a rá indított effekt pedig minden fejnél a saját iránya körül megy. A csúszka másik oldala tükrözi a legyezőt. Ha a lámpák egyenesen felfelé néznek, csak a *Legyező fel-le* látszik, mert ilyenkor a pan csak körbeforgatja a fényt.
+- A *Színlegyező* egyik színtől a másikig fut végig a lámpákon: válassz egy készet, vagy állítsd be a két végét, és nyomd meg az **Alkalmaz** gombot.
+- A jelenetek mindkét legyezőt megőrzik, a mentett pozíciók a pozíciólegyezőt.
+
+Ha törölsz egy lámpát és mented a beállításokat, a többi lámpa jelenetei, palettái, gyorsgombjai és csoportjai maguktól átszámozódnak.
 
 **Lámpatípusok:** a listában vannak beépített típusok (13 csatornás mini mozgófejes lámpa, 7 csatornás RGB és 8 csatornás RGBW LED PAR, sima RGB, RGBW és dimmer). Ezek tipikus csatornasorrendek, ezért vesd össze őket a lámpa leírásával. Más lámpához vedd fel a legközelebbi típust, javítsd ki a *Csatornák* résznél, majd nyomd meg a **Mentés típusként**, utána a **Beállítások mentése** gombot. Ettől kezdve a *Saját típusok* között szerepel (legfeljebb 20 lehet), ott át is nevezheted vagy törölheted. A *Típus cseréje* egy meglévő lámpa kiosztását cseréli le. A saját típusok a biztonsági mentésbe is bekerülnek.
 

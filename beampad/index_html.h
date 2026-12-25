@@ -103,6 +103,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .chips button:disabled{opacity:.35}
 .chips button i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;box-shadow:0 0 0 1px #ffffff44}
 .chips button *{pointer-events:none}
+.chips button.g{border-radius:10px}
+.grads{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.grads button{height:40px;border-radius:10px;border:2px solid #ffffff22}
+input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--card2);border:1px solid #ffffff14;border-radius:10px}
 .fxc{border:1px solid #ffffff14;border-radius:12px;padding:10px;margin:10px 0}
 .sheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
@@ -152,6 +156,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
         <span class="grow"></span>
         <label class="mut row" style="gap:6px"><span data-i18n="fine"></span> <input type="checkbox" id="fine"></label>
       </div>
+      <div id="fanF">
+        <div class="sub"><span data-i18n="fanPan"></span><b id="fanPO"></b></div>
+        <input type="range" min="-90" max="90" id="fanP">
+        <div class="sub"><span data-i18n="fanTilt"></span><b id="fanTO"></b></div>
+        <input type="range" min="-90" max="90" id="fanT">
+      </div>
       <div class="sub" data-i18n="palPos"></div>
       <div class="chips" id="posChips"></div>
     </div>
@@ -162,6 +172,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <div class="card" id="colCard">
       <h2 data-i18n="colors"></h2>
       <div class="colors" id="colors"></div>
+      <div id="gradF"><div class="sub" data-i18n="fanCol"></div>
+      <div class="grads" id="grads"></div>
+      <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="color" id="grA" value="#ff0000"><span class="mut">→</span><input type="color" id="grB" value="#0000ff"><button class="b s" id="grGo" data-i18n="apply"></button></div></div>
       <div id="colPals"><div class="sub" data-i18n="palCol"></div>
       <div class="chips" id="colChips"></div></div>
     </div>
@@ -304,7 +317,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 </div></div>
 <div class="sheet" id="plSheet"><div>
   <div class="row"><h2 class="grow" id="plTitle"></h2><button class="b s" id="plClose" data-i18n="padDone"></button></div>
-  <p class="mut" data-i18n="palHelp"></p>
+  <p class="mut" id="plHelp"></p>
   <div id="plList"></div>
 </div></div>
 <div class="sheet" id="pdSheet"><div>
@@ -351,6 +364,8 @@ tabPads:"Pads",noPads:"No pads yet. A pad is a big button for a scene, a show, a
 padAdd:"＋ New pad",padEdit:"✎ Edit",padDone:"✓ Done",padEdHelp:"Tap a pad to change, move or delete it.",padNew:"New pad",padChange:"Edit pad",padDoes:"What it starts",color:"Color",padMode:"How it works",
 padModes:["Stays on","While held"],padModeHelp:["The first tap turns it on, the second one turns it off. For a scene or a show that means the light goes out.","It works only while you hold it down, then everything carries on as before. A held scene changes the light but does not move the head."],
 padPalHelp:["A tap sets it, and it stays until you choose something else. Everything else stays as it is.","It works only while you hold it down, then everything carries on as before."],
+fanPan:"Fan sideways",fanTilt:"Fan up and down",fanCol:"Color fan",apply:"Apply",
+grpNew:"Group",grpTitle:"Groups",grpHelp:"A group selects several fixtures with one tap. “Update” changes it to the fixtures selected now.",grpName:"Group name:",grpDel:n=>`Delete the group ${n}? The fixtures stay.`,grpUp:n=>`Change ${n} to the fixtures selected now?`,grpTwo:"Select at least two fixtures first",maxGrp:"At most 20 groups",
 palPos:"Saved positions",palCol:"My colors",palNewPos:"Position",palNewCol:"Color",palName:"Name:",palSaved:n=>`Saved: ${n}`,maxPals:"At most 64 palettes",palNoColor:"Set a color first",
 palHelp:"“Update” overwrites it with what is set on the Live tab now. Scenes saved while it was in use follow the change.",palUpdate:"Update",palUsed:(s,p)=>`${s} scene${s===1?"":"s"}, ${p} pad${p===1?"":"s"}`,
 palConfirmUp:n=>`Overwrite ${n} with the current setting?`,palConfirmDel:n=>`Delete ${n}? Scenes made with it keep their look, pads made with it stop working.`,palNoSel:"The selected fixture cannot do this",
@@ -369,7 +384,7 @@ playing:(n,i,c,s)=>`▶ ${n} – step ${i}/${c}${s?": "+s:""}`,
 start:"Start address",channels:"channels",chOpen:"Channels ▲",chClosed:"Channels ▼",overlap:"⚠ Address range overlaps another fixture.",
 def:"Default:",fades:"fade",addCh:"＋ Channel",loadType:"Change type",saveType:"Save as type",none:"– none (default values) –",
 staOk:(ip,h)=>`Home WiFi: connected, IP: ${ip} (or http://${h}.local)`,staFail:"Home WiFi: not connected",
-confirmDelFx:n=>`Delete ${n}? (Its values saved in scenes will be lost.)`,max32:"At most 32 channels",channel:"Channel",
+confirmDelFx:n=>`Delete ${n}? (After “Save settings” its values in scenes and palettes are lost too.)`,max32:"At most 32 channels",channel:"Channel",
 pickNew:"Which fixture type?",pickChange:n=>`New type for ${n}`,ownTypes:"My types",builtin:"Built-in types",
 noTypes:"None yet. Set up a fixture's channels, then tap “Save as type”.",typicalNote:"Typical channel orders. Check them against your fixture's manual, as makers differ.",
 typeName:"Type name:",typeSaved:"Type added – tap “Save settings” to keep it",confirmOverType:n=>`There is already a type called ${n}. Overwrite it?`,
@@ -416,6 +431,8 @@ tabPads:"Gombok",noPads:"Még nincs gyorsgomb. Egy gyorsgomb jelenetet, show-t, 
 padAdd:"＋ Új gomb",padEdit:"✎ Szerkesztés",padDone:"✓ Kész",padEdHelp:"Koppints egy gombra, ha módosítani, áthelyezni vagy törölni szeretnéd.",padNew:"Új gyorsgomb",padChange:"Gyorsgomb szerkesztése",padDoes:"Mit indítson",color:"Szín",padMode:"Hogyan működjön",
 padModes:["Bekapcsolva marad","Nyomva tartva"],padModeHelp:["Az első koppintás bekapcsolja, a második ki. Jelenetnél és show-nál a kikapcsolás azt jelenti, hogy a fény kialszik.","Csak addig működik, amíg nyomva tartod, utána minden megy tovább, ahogy előtte. A nyomva tartott jelenet a fényt váltja, a fejet nem mozdítja."],
 padPalHelp:["Koppintásra beáll, és úgy marad, amíg mást nem választasz. Minden más marad, ahogy volt.","Csak addig működik, amíg nyomva tartod, utána minden megy tovább, ahogy előtte."],
+fanPan:"Legyező oldalra",fanTilt:"Legyező fel-le",fanCol:"Színlegyező",apply:"Alkalmaz",
+grpNew:"Csoport",grpTitle:"Csoportok",grpHelp:"A csoport egy koppintással több lámpát jelöl ki. A „Frissítés” a most kijelölt lámpákra cseréli a tartalmát.",grpName:"Csoport neve:",grpDel:n=>`Törlöd ezt a csoportot: ${n}? A lámpák megmaradnak.`,grpUp:n=>`Lecseréled a most kijelölt lámpákra? ${n}`,grpTwo:"Előbb jelölj ki legalább két lámpát",maxGrp:"Legfeljebb 20 csoport",
 palPos:"Mentett pozíciók",palCol:"Saját színek",palNewPos:"Pozíció",palNewCol:"Szín",palName:"Név:",palSaved:n=>`Elmentve: ${n}`,maxPals:"Legfeljebb 64 paletta",palNoColor:"Előbb állíts be egy színt",
 palHelp:"A „Frissítés” felülírja azzal, ami most az Élő fülön be van állítva. A vele mentett jelenetek követik a változást.",palUpdate:"Frissítés",palUsed:(s,p)=>`${s} jelenet, ${p} gyorsgomb`,
 palConfirmUp:n=>`Felülírod a mostani beállítással? ${n}`,palConfirmDel:n=>`Törlöd: ${n}? A vele mentett jelenetek megmaradnak olyannak, amilyenek, a hozzá készült gyorsgombok nem működnek tovább.`,palNoSel:"A kiválasztott lámpa ezt nem tudja",
@@ -434,7 +451,7 @@ playing:(n,i,c,s)=>`▶ ${n} – ${i}/${c}. lépés${s?": "+s:""}`,
 start:"Kezdőcím",channels:"csatorna",chOpen:"Csatornák ▲",chClosed:"Csatornák ▼",overlap:"⚠ A címtartomány átfed egy másik lámpáéval.",
 def:"Alap:",fades:"áttűnik",addCh:"＋ Csatorna",loadType:"Típus cseréje",saveType:"Mentés típusként",none:"– nincs (alapértékek) –",
 staOk:(ip,h)=>`Otthoni WiFi: csatlakozva, IP: ${ip} (vagy http://${h}.local)`,staFail:"Otthoni WiFi: nem csatlakozott",
-confirmDelFx:n=>`Törlöd: ${n}? (A jelenetekben elmentett értékei elvesznek.)`,max32:"Legfeljebb 32 csatorna",channel:"Csatorna",
+confirmDelFx:n=>`Törlöd: ${n}? (A „Beállítások mentése” után a jelenetekben és palettákban elmentett értékei is elvesznek.)`,max32:"Legfeljebb 32 csatorna",channel:"Csatorna",
 pickNew:"Milyen típusú a lámpa?",pickChange:n=>`Új típus ehhez: ${n}`,ownTypes:"Saját típusok",builtin:"Beépített típusok",
 noTypes:"Még nincs. Állítsd be egy lámpa csatornáit, majd nyomd meg a „Mentés típusként” gombot.",typicalNote:"Tipikus csatornasorrendek. Vesd össze a lámpád leírásával, mert gyártónként eltérhet.",
 typeName:"Típus neve:",typeSaved:"Típus hozzáadva – a „Beállítások mentése” gombbal őrizd meg",confirmOverType:n=>`Már van ilyen típus: ${n}. Felülírod?`,
@@ -486,7 +503,8 @@ const COLORS=[[255,0,0,0],[0,255,0,0],[0,0,255,0],[0,0,0,255],[255,180,0,0],[255
 const OFF=11;
 const FADES=[0,0.5,1,2,5];
 
-let cfg=null,scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],vals=[],play=null,step=0,bo=false,art=false,info={};
+let cfg=null,scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],fixMap=[],fixN=0,   // fixMap: where each fixture was in the list at the last save (-1 = new)
+  vals=[],play=null,step=0,bo=false,art=false,info={};
 let fx={m:{t:0,s:30,b:8,f:0,o:false},c:{t:0,b:4,f:0}},mdim=100,mspd=100,bpm=120,fxLocal=0;   // effects, master dimmer/speed, tempo
 let ws=null,pending={},lastLocal=0,fadeSel=1,editShow=null,offs=[],sel=[0],openFx=-1;
 
@@ -507,7 +525,7 @@ async function post(url,obj){
 }
 async function load(){
   const d=await (await fetch("/api/data")).json();
-  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];info=d;
+  cfg=d.config;scenes=d.scenes;shows=d.shows;pads=d.pads||[];pals=d.pals||[];groups=d.groups||[];fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;info=d;
   if((cfg.ver||1)<2){   // fix the old default channel map
     let ch=false;cfg.fixtures.forEach(f=>{if(f.channels.map(c=>c.type).join(",")===OLD_TYPES){f.channels=defCh();ch=true}});
     cfg.ver=2;
@@ -564,9 +582,10 @@ function anySel(type){return sel.some(f=>gi(f,type)>=0)}
 function renderLive(){
   const multi=cfg.fixtures.length>1;
   $("fxChips").style.display=multi?"":"none";
-  if(multi)$("fxChips").innerHTML=`<button data-all="1" class="${sel.length===cfg.fixtures.length?"on":""}">${t("all")}</button>`+cfg.fixtures.map((f,k)=>`<button data-f="${k}" class="${sel.includes(k)?"on":""}">${esc(f.name||t("fixture")+" "+(k+1))}</button>`).join("");
+  if(multi)$("fxChips").innerHTML=`<button data-all="1" class="${sel.length===cfg.fixtures.length?"on":""}">${t("all")}</button>`+groups.map((g,k)=>`<button data-g="${k}" class="g ${g.f===toMask(sel)?"on":""}">${esc(g.name)}</button>`).join("")+cfg.fixtures.map((f,k)=>`<button data-f="${k}" class="${sel.includes(k)?"on":""}">${esc(f.name||t("fixture")+" "+(k+1))}</button>`).join("")+`<button data-gnew="1" class="g">＋ ${t("grpNew")}</button>`+(groups.length?`<button data-gman="1" class="g">⋯</button>`:"");
   const p=prim();
-  $("xyCard").style.display=gi(p,"pan")>=0&&gi(p,"tilt")>=0?"":"none";
+  $("xyCard").style.display=mvSel().length?"":"none";$("fanF").style.display=mvSel().length>1?"":"none";
+  $("gradF").style.display=rgbSel().length>1?"":"none";
   $("dimCard").style.display=anySel("dimmer")?"":"none";
   $("colCard").style.display=["red","green","blue","white","laser"].some(anySel)?"":"none";
   $("colors").innerHTML=(["red","green","blue","white"].some(anySel)?COLORS:[]).map((c,k)=>`<button data-k="${k}" style="background:${k==OFF?"#333":`rgb(${Math.min(255,c[0]+c[3])},${Math.min(255,c[1]+c[3])},${Math.min(255,c[2]+c[3])})`};${k==OFF?"color:#fff":""}">${t("colorNames")[k]}</button>`).join("")+
@@ -598,13 +617,17 @@ function updLive(){
   cfg.fixtures[p].channels.forEach((c,i)=>{const s=$("s"+i);if(!s)return;if(document.activeElement!==s)s.value=vals[o+i]??0;$("o"+i).textContent=vals[o+i]??0});
   const d=sel.map(f=>gi(f,"dimmer")).find(x=>x>=0);if(d!==undefined&&!dragDim)$("dimS").value=vals[d]??0;
   const lb=$("laserB");if(lb){const on=laserOn();lb.classList.toggle("on",on);lb.setAttribute("aria-pressed",on)}
-  if(gi(p,"pan")>=0&&gi(p,"tilt")>=0&&!dragXY){const [a,b]=ptOf(p);placeDot(a,b)}
+  if(mvSel().length&&!dragXY){const f=getFan();placeDot(f.x,f.y);showFan(f)}
 }
 function pickChip(e){
   const d=e.target.dataset;
   if(d.all)sel=sel.length===cfg.fixtures.length?[0]:cfg.fixtures.map((f,k)=>k);
   else if(d.f!==undefined){const k=+d.f;sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k];if(!sel.length)sel=[k]}
+  else if(d.g!==undefined)sel=cfg.fixtures.map((f,k)=>k).filter(k=>groups[d.g].f>>k&1);
+  else if(d.gnew)return newGroup();
+  else if(d.gman)return openPals("group");
   else return;
+  if(!sel.length)sel=[0];
   localStorage.dmxSel=JSON.stringify(sel);renderLive();renderFx();
 }
 $("fxChips").addEventListener("click",pickChip);$("fxChips2").addEventListener("click",pickChip);
@@ -631,13 +654,42 @@ $("colors").addEventListener("click",e=>{
 /* XY pad */
 let dragXY=false,xyStart=null;
 function placeDot(p,q){$("xyd").style.left=(p*100)+"%";$("xyd").style.top=(q*100)+"%";$("xyl").textContent=`Pan ${Math.round(p*255)}  ·  Tilt ${Math.round(q*255)}`}
-function setPT(p,q){
-  p=Math.max(0,Math.min(1,p));q=Math.max(0,Math.min(1,q));
-  const P=Math.round(p*65535),T=Math.round(q*65535);
-  sel.forEach(f=>{
-    const ip=gi(f,"pan"),it=gi(f,"tilt");if(ip<0||it<0)return;
-    setG(ip,P>>8);setG(gi(f,"panfine"),P&255);setG(it,T>>8);setG(gi(f,"tiltfine"),T&255);
+/* Fan: the selected heads spread evenly around the point on the pad, in the order of the fixture list.
+   p/t = how far the two outermost ones turn away (degrees). Only the resulting pan/tilt values are stored, so scenes and
+   position palettes keep it; getFan() works it out again from the values. */
+let fan={key:""};
+const clamp1=x=>Math.max(0,Math.min(1,x)),fanK=(i,n)=>n>1?2*i/(n-1)-1:0;
+function heads(){return mvSel().sort((a,b)=>a-b)}
+function fanDeg(f,j){return j?cfg.fixtures[f].tiltDeg||180:cfg.fixtures[f].panDeg||450}
+function getFan(){
+  const h=heads(),pts=h.map(ptOf),key=JSON.stringify([h,pts]),n=h.length;
+  if(fan.key===key)return fan;
+  const solve=j=>{
+    const a=pts[0][j],z=pts[n-1][j],da=fanDeg(h[0],j),dz=fanDeg(h[n-1],j);
+    const d=n>1?(z-a)/(1/da+1/dz):0,c=a+d/da;
+    return Math.abs(d)<=91&&pts.every((p,i)=>Math.abs(p[j]-c-fanK(i,n)*d/fanDeg(h[i],j))<.007)?[c,Math.round(d)]:[a,0];   // not evenly spread: no fan
+  };
+  const [x,p]=solve(0),[y,t]=solve(1);
+  return fan={key,x,y,p,t};
+}
+function showFan(f){
+  for(const [s,o,v] of [["fanP","fanPO",f.p],["fanT","fanTO",f.t]]){if(document.activeElement!==$(s)||+$(s).value!==v)$(s).value=v;$(o).textContent=v?`±${Math.abs(v)}°`:"0°"}
+}
+function applyFan(x,y,p,t){
+  const h=heads();if(!h.length)return;x=clamp1(x);y=clamp1(y);
+  h.forEach((f,i)=>{
+    const k=fanK(i,h.length),P=Math.round(clamp1(x+k*p/fanDeg(f,0))*65535),T=Math.round(clamp1(y+k*t/fanDeg(f,1))*65535);
+    setG(gi(f,"pan"),P>>8);setG(gi(f,"panfine"),P&255);setG(gi(f,"tilt"),T>>8);setG(gi(f,"tiltfine"),T&255);
   });
+  fan={key:JSON.stringify([h,h.map(ptOf)]),x,y,p,t};
+}
+[["fanP",0],["fanT",1]].forEach(([id,j])=>$(id).addEventListener("input",e=>{
+  let v=+e.target.value;if(Math.abs(v)<4)v=0;   // snaps to "no fan"
+  const f=getFan();applyFan(f.x,f.y,j?f.p:v,j?v:f.t);updLive();
+}));
+function setPT(p,q){
+  p=clamp1(p);q=clamp1(q);
+  const f=getFan();applyFan(p,q,f.p,f.t);
   placeDot(p,q);
   const o=offs[prim()];
   cfg.fixtures[prim()].channels.forEach((c,i)=>{if(/^(pan|tilt)/.test(c.type)){const s=$("s"+i);if(s){s.value=vals[o+i];$("o"+i).textContent=vals[o+i]}}});
@@ -645,7 +697,7 @@ function setPT(p,q){
 const xy=$("xy");
 xy.addEventListener("pointerdown",e=>{
   dragXY=true;xy.setPointerCapture(e.pointerId);
-  const r=xy.getBoundingClientRect(),[p,q]=ptOf(prim());
+  const r=xy.getBoundingClientRect(),{x:p,y:q}=getFan();
   xyStart={x:e.clientX,y:e.clientY,p,t:q,w:r.width,h:r.height,l:r.left,tp:r.top};
   if(!$("fine").checked)setPT((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
 });
@@ -667,6 +719,58 @@ $("saveScene").onclick=async()=>{
 // The current state into scene s; "pr" = the palettes in use, per fixture: [position, color]
 function capture(s){s.v=snapshot();s.fx=copyCh(fx);if(prs.flat().some(Boolean))s.pr=copyCh(prs);else delete s.pr}
 function snapshot(){return cfg.fixtures.map((f,fi)=>f.channels.map((c,i)=>vals[offs[fi]+i]??0))}
+
+/* ---------- Color fan: an even run of hues over the selected fixtures ---------- */
+const GRADS=[["#ff0000","#0000ff"],["#ffc800","#ff0050"],["#00ff40","#0060ff"],["#00ffff","#ff00c0"],["#ff0000",null]];   // null: all the way around the color circle
+function rgbSel(){return sel.filter(hasRgb).sort((a,b)=>a-b)}
+function toHsv(h){const n=parseInt(h.slice(1),16),[r,g,b]=[n>>16,n>>8&255,n&255].map(x=>x/255),M=Math.max(r,g,b),d=M-Math.min(r,g,b);return [d?((M===r?(g-b)/d:M===g?(b-r)/d+2:(r-g)/d+4)+6)%6:-1,M?d/M:0,M]}
+function fromHsv(h,s,v){return [5,3,1].map(n=>{const k=(n+h)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))})}
+function gradAt(a,b,i,n){   // color i of n
+  const A=toHsv(a);if(b===null)return fromHsv(6*i/n,1,1);
+  const B=toHsv(b),k=n>1?i/(n-1):0;if(A[0]<0)A[0]=Math.max(B[0],0);if(B[0]<0)B[0]=A[0];
+  const d=((B[0]-A[0]+9)%6)-3;   // the shorter way around
+  return fromHsv((A[0]+d*k+6)%6,A[1]+(B[1]-A[1])*k,A[2]+(B[2]-A[2])*k);
+}
+$("grads").innerHTML=GRADS.map((g,k)=>`<button data-k="${k}" style="background:linear-gradient(90deg,${[0,1,2,3,4,5,6].map(i=>`rgb(${gradAt(...g,i,7)})`).join()})"></button>`).join("");
+function colorFan(a,b){
+  const s=rgbSel();
+  s.forEach((f,i)=>{
+    const c=gradAt(a,b,i,s.length);["red","green","blue"].forEach((x,j)=>setG(gi(f,x),c[j]));["white","amber","uv"].forEach(x=>setG(gi(f,x),0));
+    const d=gi(f,"dimmer");if(d>=0&&!vals[d])setG(d,255);
+  });
+  endHiding();updLive();
+}
+$("grads").addEventListener("click",e=>{const k=e.target.dataset.k;if(k!==undefined)colorFan(...GRADS[k])});
+$("grGo").onclick=()=>colorFan($("grA").value,$("grB").value);
+
+/* ---------- Fixture groups: {id, name, f: fixture mask}, stored by the firmware but only used here ---------- */
+async function saveGroups(a){await post("/api/groups",a);groups=a;renderLive();renderFx()}
+async function newGroup(){
+  if(groups.length>=20)return toast(t("maxGrp"));
+  if(sel.length<2)return toast(t("grpTwo"));
+  const n=(prompt(t("grpName"),`${t("grpNew")} ${groups.length+1}`)||"").trim();if(!n)return;
+  await saveGroups([...groups,{id:uid(),name:n,f:toMask(sel)}]);
+}
+function fixNames(m){return cfg.fixtures.filter((f,k)=>m>>k&1).map(f=>f.name).join(", ")}
+async function groupAction(a,id){
+  const g=groups.find(x=>x.id===id),put=o=>saveGroups(groups.map(x=>x.id===id?{...x,...o}:x));
+  if(a==="ren"){const n=(prompt(t("newName"),g.name)||"").trim();if(!n)return;await put({name:n})}
+  else if(a==="up"){if(sel.length<2)return toast(t("grpTwo"));if(!confirm(t("grpUp",g.name)))return;await put({f:toMask(sel)})}
+  else if(a==="del"){if(!confirm(t("grpDel",g.name)))return;await saveGroups(groups.filter(x=>x.id!==id));if(!groups.length)closePals()}
+  renderPalList();
+}
+/* Scenes, palettes, pads and groups refer to fixtures by their place in the list. After fixtures were deleted, map[old place] = new place or -1. */
+async function remapFixtures(map){
+  const list=a=>{const r=[];(a||[]).forEach((x,k)=>{if(map[k]>=0)r[map[k]]=x});for(let i=0;i<r.length;i++)r[i]??=null;return r};
+  const mask=m=>map.reduce((r,n,k)=>n>=0&&m>>k&1?r|1<<n:r,0),only=m=>m?mask(m)||1<<15:0;   // 0 means "all" in pads, so an emptied one points at no fixture
+  const sc=copyCh(scenes),pl=copyCh(pals),pd=copyCh(pads);
+  sc.forEach(s=>{s.v=list(s.v).map(x=>x||[]);if(s.pr)s.pr=list(s.pr).map(x=>x||["",""]);if(s.fx){s.fx.m.f=mask(s.fx.m.f);s.fx.c.f=mask(s.fx.c.f)}});
+  pl.forEach(p=>{if(p.k==="pos")p.v=list(p.v)});
+  pd.forEach(p=>{if(p.f)p.f=only(p.f);if(p.fx)for(const x of Object.values(p.fx))x.f=only(x.f)});
+  const gr=groups.map(g=>({...g,f:mask(g.f)})).filter(g=>g.f);
+  await post("/api/scenes",sc);scenes=sc;await post("/api/palettes",pl);pals=pl;await post("/api/pads",pd);pads=pd;await post("/api/groups",gr);groups=gr;
+  const f=copyCh(fx);f.m.f=mask(f.m.f);f.c.f=mask(f.c.f);setFx(f);
+}
 
 /* ---------- Palettes: saved positions ("pos") and colors ("color"); format in the firmware's parsePals ---------- */
 const PAL_TYPES=["red","green","blue","white","amber","uv","color"];
@@ -706,20 +810,24 @@ async function newPal(k){
 function palClick(e){
   const d=e.target.dataset;
   if(d.p)usePal(d.p,toMask(sel));else if(d.new)newPal(d.new);
-  else if(d.man){plKind=d.man;renderPalList();$("plSheet").classList.add("on");$("plSheet").firstElementChild.scrollTop=0}
+  else if(d.man)openPals(d.man);
 }
 $("posChips").addEventListener("click",palClick);$("colChips").addEventListener("click",palClick);
-let plKind="pos";
+let plKind="pos";   // the list open in the sheet: pos, color or group
+function openPals(k){plKind=k;renderPalList();$("plSheet").classList.add("on");$("plSheet").firstElementChild.scrollTop=0}
 const palScenes=id=>scenes.filter(s=>(s.pr||[]).flat().includes(id));
 function renderPalList(){
-  $("plTitle").textContent=t(plKind==="color"?"palCol":"palPos");
-  $("plList").innerHTML=pals.filter(p=>p.k===plKind).map(p=>`<div class="li" data-id="${esc(p.id)}"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><div class="mut">${t("palUsed",palScenes(p.id).length,pads.filter(x=>x.ref===p.id).length)}</div></div>
+  const gr=plKind==="group";
+  $("plTitle").textContent=t(gr?"grpTitle":plKind==="color"?"palCol":"palPos");$("plHelp").textContent=t(gr?"grpHelp":"palHelp");
+  $("plList").innerHTML=(gr?groups:pals.filter(p=>p.k===plKind)).map(p=>`<div class="li" data-id="${esc(p.id)}"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><div class="mut">${gr?esc(fixNames(p.f)):t("palUsed",palScenes(p.id).length,pads.filter(x=>x.ref===p.id).length)}</div></div>
     <button class="b s" data-a="up">${t("palUpdate")}</button><button class="b s" data-a="ren">✎</button><button class="b s d" data-a="del">✕</button></div>`).join("");
 }
 function closePals(){$("plSheet").classList.remove("on")}
 $("plClose").onclick=closePals;$("plSheet").addEventListener("click",e=>{if(e.target===$("plSheet"))closePals()});
 $("plList").addEventListener("click",async e=>{
-  const a=e.target.dataset.a;if(!a)return;const id=e.target.closest(".li").dataset.id,p=pals.find(x=>x.id===id),put=o=>savePals(pals.map(x=>x.id===id?{...x,...o}:x));
+  const a=e.target.dataset.a;if(!a)return;const id=e.target.closest(".li").dataset.id;
+  if(plKind==="group")return groupAction(a,id);
+  const p=pals.find(x=>x.id===id),put=o=>savePals(pals.map(x=>x.id===id?{...x,...o}:x));
   if(a==="ren"){const n=(prompt(t("newName"),p.name)||"").trim();if(!n)return;await put({name:n})}
   else if(a==="up"){
     if(p.k==="pos"&&!mvSel().length)return toast(t("palNoSel"));
@@ -815,10 +923,11 @@ $("tap").addEventListener("pointerdown",e=>{
 });
 document.querySelectorAll("[data-bpm]").forEach(b=>b.onclick=()=>{taps=[];setBpm(Math.round(bpm)+ +b.dataset.bpm,false)});
 // Picking a color ends an effect that would hide it (rainbow, or the color steps of a single fixture)
-$("colors").addEventListener("click",e=>{
-  if(e.target.dataset.k===undefined||!(fx.c.f&toMask(sel)))return;
+$("colors").addEventListener("click",e=>{if(e.target.dataset.k!==undefined)endHiding()});
+function endHiding(){
+  if(!(fx.c.f&toMask(sel)))return;
   if(fx.c.t===1||fx.c.t===2&&!(fx.c.f&fx.c.f-1))setFx({c:{t:0}});
-});
+}
 
 /* ---------- Scenes ---------- */
 function sceneColor(s){
@@ -955,7 +1064,7 @@ function renderPd(){
   show("pdSizeF",mv);if(mv){$("pdSize").value=x.s;$("pdSizeO").textContent=x.s+"%"}
   show("pdBeatsF",isFx);if(isFx){$("pdBeatsL").textContent=mv?t("mvBeats"):t("cxBeats")[x.t-1];$("pdBeats").innerHTML=seg(mv?MV_BEATS:CX_BEATS,x.b)}
   show("pdFixF",fixt.length>1);
-  $("pdFix").innerHTML=`<button data-f="-1" class="${x.f?"":"on"}">${t("all")}</button>`+fixt.map(f=>`<button data-f="${f}" class="${x.f>>f&1?"on":""}">${esc(cfg.fixtures[f].name||t("fixture")+" "+(f+1))}</button>`).join("");
+  $("pdFix").innerHTML=`<button data-f="-1" class="${x.f?"":"on"}">${t("all")}</button>`+groups.filter(g=>fixt.some(f=>g.f>>f&1)).map(g=>{const m=toMask(fixt.filter(f=>g.f>>f&1));return `<button data-m="${m}" class="g ${x.f===m?"on":""}">${esc(g.name)}</button>`}).join("")+fixt.map(f=>`<button data-f="${f}" class="${x.f>>f&1?"on":""}">${esc(cfg.fixtures[f].name||t("fixture")+" "+(f+1))}</button>`).join("");
   show("pdSpF",mv&&x.t!==3&&fixt.length>1);$("pdSp").checked=!!x.o;
   const i=pads.findIndex(p=>p.id===pd.id);
   show("pdL",!pd._new);show("pdR",!pd._new);show("pdDel",!pd._new);$("pdL").disabled=i<=0;$("pdR").disabled=i>=pads.length-1;
@@ -968,7 +1077,7 @@ $("pdFade").onclick=e=>{const v=e.target.dataset.v;if(v){pd.fade=v*1000;renderPd
 $("pdBeats").onclick=e=>{const v=e.target.dataset.v;if(v){pdFx().b=+v;renderPd()}};
 $("pdSize").oninput=e=>{pd.fx.m.s=+e.target.value;$("pdSizeO").textContent=pd.fx.m.s+"%"};
 $("pdSp").onchange=e=>{pd.fx.m.o=e.target.checked};
-$("pdFix").onclick=e=>{const f=e.target.dataset.f;if(f===undefined)return;const x=pd.fx?pdFx():pd;x.f=+f<0?0:x.f^1<<f;renderPd()};
+$("pdFix").onclick=e=>{const {f,m}=e.target.dataset,x=pd.fx?pdFx():pd;if(m){x.f=+m;return renderPd()}if(f===undefined)return;x.f=+f<0?0:x.f^1<<f;renderPd()};
 async function savePads(list){await post("/api/pads",list);pads=list;renderPads()}
 const pdMove=d=>async()=>{
   const a=[...pads],i=a.findIndex(p=>p.id===pd.id),j=i+d;if(i<0||j<0||j>=a.length)return;
@@ -1079,7 +1188,7 @@ $("fxList").addEventListener("change",e=>{
 $("fxList").addEventListener("click",e=>{
   const d=e.target.dataset,x=e.target.closest(".fxc");if(!x)return;const f=cfg.fixtures[x.dataset.x];
   if(d.ed!==undefined){openFx=openFx===+d.ed?-1:+d.ed}
-  else if(d.delf!==undefined){if(!confirm(t("confirmDelFx",f.name)))return;cfg.fixtures.splice(+d.delf,1);openFx=-1}
+  else if(d.delf!==undefined){if(!confirm(t("confirmDelFx",f.name)))return;cfg.fixtures.splice(+d.delf,1);fixMap.splice(+d.delf,1);openFx=-1}
   else if(d.del!==undefined){if(f.channels.length<=1)return;f.channels.splice(+d.del,1)}
   else if(d.chadd!==undefined){if(f.channels.length>=32)return toast(t("max32"));f.channels.push({name:`${t("channel")} ${f.channels.length+1}`,type:"generic",def:0,fade:true})}
   else if(d.chtype!==undefined){openTypes(+d.chtype);return}
@@ -1104,7 +1213,7 @@ function addFixture(name,src){   // src: a fixture or a type
   const start=nextAddr(ch.length);if(!start)return toast(t("noAddr"));
   const used=x=>cfg.fixtures.some(f=>f.name===x);
   let n=name,k=2;if(used(n)||used(name+" 1"))do n=`${name} ${k++}`;while(used(n));
-  cfg.fixtures.push({name:n,start,...ranges(src),channels:copyCh(ch)});renderSettings();toast(t("added"));
+  cfg.fixtures.push({name:n,start,...ranges(src),channels:copyCh(ch)});fixMap.push(-1);renderSettings();toast(t("added"));
 }
 $("fxAdd").onclick=()=>openTypes(-1);
 $("fxDup").onclick=()=>{const l=cfg.fixtures[cfg.fixtures.length-1];addFixture(l.name.replace(/ \d+$/,"")||t("fixture"),l)};
@@ -1154,6 +1263,9 @@ $("cSave").onclick=async()=>{
   cfg.artnet=$("cArt").checked;cfg.artnetUni=Math.max(0,+$("cUni").value||0);
   if(total()>512)return toast(t("max512"));
   if(new Blob([JSON.stringify(cfg)]).size>60000)return toast(t("tooBig"));   // the firmware refuses larger uploads
+  const map=Array.from({length:fixN},(x,k)=>fixMap.indexOf(k));
+  if(map.some((x,k)=>x!==k))await remapFixtures(map);   // before the config, as that may restart the ESP32
+  fixMap=cfg.fixtures.map((f,k)=>k);fixN=fixMap.length;
   const j=await post("/api/config",cfg);
   calcOffs();vals=defVals();lastLocal=0;
   sel=sel.filter(i=>i<cfg.fixtures.length);if(!sel.length)sel=[0];
@@ -1161,7 +1273,7 @@ $("cSave").onclick=async()=>{
   toast(j.restart?t("restarting"):t("settingsSaved"));
 };
 $("exp").onclick=()=>{
-  const blob=new Blob([JSON.stringify({config:cfg,scenes,shows,pads,pals},null,1)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({config:cfg,scenes,shows,pads,pals,groups},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`beampad-${new Date().toISOString().slice(0,10)}.json`;a.click();
 };
 $("impB").onclick=()=>$("imp").click();
@@ -1170,6 +1282,7 @@ $("imp").onchange=async e=>{
   try{const d=JSON.parse(await f.text());
     if(!confirm(t("confirmImport")))return;
     if(d.config)await post("/api/config",d.config);
+    if(d.groups)await post("/api/groups",d.groups);
     if(d.pals)await post("/api/palettes",d.pals);
     if(d.scenes)await post("/api/scenes",d.scenes);
     if(d.shows)await post("/api/shows",d.shows);
