@@ -21,6 +21,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - „Sötét” gomb (blackout), Stop gomb
 - Art-Net bemenet: ha kell, a QLC+ is tudja vezérelni WiFi-n keresztül
 - programfrissítés WiFi-n, a felületről vagy az Arduino IDE-ből (kábel nélkül)
+- az ESP32 állapota a Beállításokban: chip hőmérséklete, WiFi jelerősség, csatlakozott telefonok, memória, működési idő
 - biztonsági mentés letöltése és visszatöltése (.json)
 - több telefon egyszerre: amit az egyiken elmentesz, megjelenik a többin is
 - kétnyelvű felület (magyar / angol), a telefon nyelvéhez igazodik, a Beállításokban váltható
@@ -210,6 +211,8 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 6. **Show-k** fül → **Új show** → állítsd be a jeleneteket, az áttűnési és a kitartási időket → Mentés → ▶
 7. Ha bekapcsoláskor magától el kell indulnia: *Beállítások → Induláskor → automatikusan induló show*.
 
+**Az ESP32 állapota:** a *Beállítások* alján, pár másodpercenként frissül. A hőmérsékletet a chip belsejében méri, ezért magasabb annál, amit a panelen érzel; bekapcsolt WiFi mellett 40–60 °C a megszokott. 70 °C-tól sárga, 85 °C-tól piros. A régebbi, sima ESP32-n a mérés csak tájékoztató, az ESP32-S3-ban rendes érzékelő van. Az *Utolsó indulás* megmutatja, miért indult el legutóbb: az „alacsony tápfeszültség” gyenge töltőre vagy kábelre utal.
+
 **Több lámpa:** *Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
 
 **Csoportok:** jelölj ki legalább két lámpát az Élő fül tetején, majd nyomd meg a **＋ Csoport** gombot. A csoport a *Mind* mellett jelenik meg, és egy koppintással pontosan azokat a lámpákat jelöli ki, az Effektek fülön és a gyorsgombok szerkesztőjében is. A **⋯** alatt módosíthatod, átnevezheted vagy törölheted (legfeljebb 20 csoport).
@@ -255,6 +258,8 @@ Ha törölsz egy lámpát és mented a beállításokat, a többi lámpa jelenet
 |-------|--------------|
 | Nem jelenik meg a BeamPad WiFi | Kap-e áramot a panel? A Serial Monitorban látszik-e az „AP:” sor? |
 | A felület betölt, de a lámpa nem reagál | EN/RXD/TXD feliratú modulon a GPIO17 az **RXD**-re menjen (ne a TXD-re); A és B felcserélése; a lámpa DMX címe egyezik-e a beállított kezdőcímmel; a lámpa DMX módban van-e (nem auto vagy zene módban) |
+| Melegszik az ESP32 | Nézd meg a *Beállítások → ESP32 állapota* részt. 85 °C fölött vedd ki a zárt dobozból, vagy engedj hozzá több levegőt |
+| Magától újraindul | Nézd meg az *Utolsó indulás* sort ugyanott; az „alacsony tápfeszültség” gyenge töltőre vagy USB-kábelre utal |
 | A lámpa remeg, villódzik | 120 Ω lezáró a lánc végére; jó minőségű (DMX vagy mikrofon) kábel |
 | Rossz csatorna mozdul | Javítsd a csatornakiosztást a Beállításokban |
 | Elfelejtett WiFi jelszó | A Serial Monitorban látszik a hálózat neve. Új feltöltés előtt az Arduino IDE-ben a *Tools → Erase All Flash: Enabled* opció mindent töröl, és visszaáll az alapértelmezett beampad123. |

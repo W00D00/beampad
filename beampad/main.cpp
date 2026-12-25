@@ -8,10 +8,13 @@
 // - Palettes: saved positions and colors; scenes made with one follow it when it changes
 // - Pads: big buttons that start a scene, a show, an effect or a palette; they latch, or work only while held down
 // - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
+// - Status of the ESP32 itself for the Settings tab: chip temperature, WiFi, memory, uptime
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
+#include <esp_timer.h>
 #include <WiFiUdp.h>
 #include <ESPmDNS.h>
 #include <Update.h>
@@ -41,7 +44,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.12.1"
+#define FW_VERSION "1.13.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -154,6 +157,9 @@ volatile uint32_t artLast = 0;
 volatile bool stateDirty = true;
 volatile bool needRestart = false;
 volatile uint32_t restartAt = 0;
+float chipTemp = NAN, chipTempMax = NAN;   // °C inside the chip: now / highest since the start (NAN = no reading)
+volatile uint32_t dmxFrames = 0;    // DMX frames sent since the start
+volatile float dmxRate = 0;         // DMX frames per second
 volatile bool otaRunning = false;   // DMX output pauses while the flash is being written
 
 AsyncWebServer server(80);
@@ -940,6 +946,7 @@ void dmxTask(void *) {
     Serial2.updateBaudRate(250000);
     Serial2.write(dmxOut, sizeof(dmxOut));
     Serial2.flush();
+    dmxFrames = dmxFrames + 1;
     vTaskDelay(pdMS_TO_TICKS(4));        // roughly 35 refreshes per second
   }
 }
@@ -1142,6 +1149,63 @@ String dataJson() {
   return s;
 }
 
+// ---------------------------------------------------------------- Status of the ESP32
+// Called from loop() every 2 s
+void measure() {
+  static uint32_t last = 0, frames = 0;
+  uint32_t now = millis(), n = dmxFrames;
+  if (now != last) dmxRate = (n - frames) * 1000.0f / (now - last);
+  last = now; frames = n;
+  float c = temperatureRead();
+  chipTemp = c;
+  if (!isnan(c) && (isnan(chipTempMax) || c > chipTempMax)) chipTempMax = c;
+}
+
+const char *resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_EXT: return "button";
+    default: return "other";
+  }
+}
+
+String statusJson() {
+  JsonDocument d;
+  float c = chipTemp, m = chipTempMax;
+  if (!isnan(c)) { d["temp"] = lroundf(c); d["tempMax"] = lroundf(m); }
+  d["up"] = (uint32_t)(esp_timer_get_time() / 1000000);   // seconds; millis() would start again after 49 days
+  d["reset"] = resetReason();
+  d["model"] = ESP.getChipModel();
+  d["mhz"] = getCpuFrequencyMhz();
+  d["heap"] = ESP.getFreeHeap();
+  d["heapMin"] = ESP.getMinFreeHeap();    // the least there has been since the start
+  d["heapSize"] = ESP.getHeapSize();
+  d["fs"] = LittleFS.usedBytes();
+  d["fsSize"] = LittleFS.totalBytes();
+  d["dmx"] = lroundf(dmxRate);
+  d["art"] = artActive();
+  d["ws"] = ws.count();
+  JsonObject ap = d["ap"].to<JsonObject>();
+  ap["ip"] = WiFi.softAPIP().toString();
+  ap["ch"] = WiFi.channel();              // one radio: the home WiFi is on the same channel
+  JsonArray ph = ap["rssi"].to<JsonArray>();   // signal of each device on the BeamPad WiFi, in dBm
+  wifi_sta_list_t l;
+  if (esp_wifi_ap_get_sta_list(&l) == ESP_OK) for (int i = 0; i < l.num; i++) ph.add(l.sta[i].rssi);
+  if (WiFi.status() == WL_CONNECTED) {
+    JsonObject st = d["sta"].to<JsonObject>();
+    st["ssid"] = WiFi.SSID();
+    st["ip"] = WiFi.localIP().toString();
+    st["rssi"] = WiFi.RSSI();
+  }
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
 // ---------------------------------------------------------------- Firmware update over WiFi (OTA)
 // Until markFirmwareGood() runs, the bootloader goes back to the previous version on the next reset,
 // so a new version that crashes or hangs early undoes itself.
@@ -1212,6 +1276,8 @@ void setupHttp() {
     lock(); String s = dataJson(); unlock();
     r->send(200, "application/json", s);
   });
+
+  server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest *r) { r->send(200, "application/json", statusJson()); });
 
   server.on("/api/config", HTTP_POST, [](AsyncWebServerRequest *r) {
     String b;
@@ -1381,7 +1447,7 @@ void loop() {
     lastBcast = now;
     if (ws.count()) ws.textAll(stateJson());
   }
-  if (now - lastClean > 2000) { lastClean = now; ws.cleanupClients(); }
+  if (now - lastClean > 2000) { lastClean = now; ws.cleanupClients(); measure(); }
 
   // LED: blinks while a show runs; on while a phone is connected
   if (LED_PIN >= 0) digitalWrite(LED_PIN, playIdx >= 0 ? ((now / 250) & 1) : (ws.count() > 0));

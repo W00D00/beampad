@@ -21,6 +21,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - Blackout (turns the light off without moving the head) and Stop buttons
 - Art-Net input: QLC+ can still control the fixtures over WiFi
 - Firmware update over WiFi from the web app or the Arduino IDE (no cable)
+- ESP32 status in Settings: chip temperature, WiFi signal, connected phones, memory, uptime
 - Backup download / restore (.json)
 - Several phones at once: a change saved on one shows up on the others
 - Bilingual UI (English / Hungarian), follows the phone's language, switchable in Settings
@@ -208,6 +209,8 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 6. **Shows** tab → **New show** → pick scenes, fade and hold times → Save → ▶
 7. To start a show automatically on power-up: *Settings → On startup*.
 
+**ESP32 status:** near the bottom of *Settings*, refreshed every few seconds. The temperature is measured inside the chip, so it is higher than what you feel on the board; with the WiFi on, 40–60 °C is usual. It turns yellow from 70 °C and red from 85 °C. On the classic ESP32 the reading is only a rough guide, the ESP32-S3 has a proper sensor. *Last start* tells why the ESP32 last started: “low voltage” means a weak charger or cable.
+
 **Multiple fixtures:** *Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
 
 **Groups:** select two or more fixtures at the top of the Live tab, then tap **＋ Group**. The group appears next to *All*; tapping it selects exactly those fixtures, on the Effects tab and in the pad editor too. Under **⋯** you can change, rename or delete groups (up to 20).
@@ -253,6 +256,8 @@ When you delete a fixture and save the settings, the scenes, palettes, pads and 
 |---------|---------------|
 | No BeamPad WiFi | Is the board powered? Does the Serial Monitor show the “AP:” line? |
 | UI works but the fixture does not react | On EN/RXD/TXD modules GPIO17 must go to **RXD**; swap A and B; does the fixture's DMX address match the start address; is the fixture in DMX mode (d512, not auto/sound) |
+| The ESP32 is hot | Check *Settings → ESP32 status*. Above 85 °C take it out of its closed box or give it more air |
+| It restarts by itself | See *Last start* in *Settings → ESP32 status*; “low voltage” means a weak charger or USB cable |
 | Fixture flickers | 120 Ω terminator at the end of the chain; use proper DMX or microphone cable |
 | Wrong channel moves | Fix the channel map in Settings |
 | Forgotten WiFi password | Re-upload with *Tools → Erase All Flash Before Sketch Upload: Enabled*; this wipes everything and restores the default beampad123 |

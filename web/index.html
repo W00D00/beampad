@@ -128,6 +128,15 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
 .sws button{height:40px;border-radius:10px;border:3px solid transparent}
 .sws button.on{border-color:var(--card);outline:2px solid #fff}
 .seg button{min-width:0}
+/* ESP32 status */
+.sts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.sts div{background:var(--card2);border-radius:12px;padding:10px 6px;text-align:center;min-width:0}
+.sts b{display:block;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sts span{font-size:12px;color:var(--mut)}
+.sts .ok b{color:var(--ok)}.sts .warm b{color:#ffd54a}.sts .hot b{color:var(--bad)}
+.stl{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff10;font-size:14px}
+.stl span{color:var(--mut);flex:none}.stl b{font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0}
+#stBox.old{opacity:.45}
 .warn{color:#ffb84d;font-size:13px}
 .playing{background:linear-gradient(90deg,#7c5cff33,#7c5cff11)}
 </style>
@@ -292,6 +301,10 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
       <button class="b s" id="upB" data-i18n="pickFw"></button><input type="file" id="upF" style="display:none">
       <div id="upP" style="display:none"><progress id="upBar" max="1" value="0" style="width:100%"></progress><p id="upMsg" style="margin:6px 0 0"></p></div>
     </div>
+    <div class="card" id="stCard" style="display:none">
+      <h2 data-i18n="espStatus"></h2>
+      <div id="stBox"></div>
+    </div>
     <div class="card">
       <h2 data-i18n="system"></h2>
       <div class="row"><button class="b s" id="rst" data-i18n="restart"></button><button class="b s d" id="fac" data-i18n="factory"></button></div>
@@ -349,7 +362,14 @@ onStartup:"On startup",autoplay:"Show to start automatically (runs without a pho
 apSsid:"Own network name (ESP32 access point)",apPass:"Own network password (min. 8 characters, empty = open)",
 staSsid:"Home WiFi name (optional)",staPass:"Home WiFi password",host:"Network name (→ http://NAME.local)",
 artnetOn:"Receive Art-Net",universe:"Universe (in QLC+: the Art-Net output universe, counted from 0)",
-saveSettings:"Save settings",backup:"Backup",download:"Download (.json)",restore:"Restore",system:"System",restart:"Restart",factory:"Factory reset",
+saveSettings:"Save settings",backup:"Backup",download:"Download (.json)",restore:"Restore",system:"System",
+espStatus:"ESP32 status",stTemp:"Chip",stLoad:"Running for",stSig:"Home WiFi",stNo:"not connected",stMax:"Highest since start",stTempN:["normal","warm","too hot"],
+stHelp:"This is the temperature inside the chip; the board itself is cooler. With the WiFi on, 40–60 °C is usual.",stRough:"On this ESP32 the reading is only a rough guide.",
+stHot:"Too hot: take it out of its closed box or let more air reach it.",stBrown:"The last restart was caused by low voltage. Try another charger or USB cable.",
+stSta:"Home WiFi",stAp:"BeamPad WiFi",stPhones:n=>n===1?"1 device":`${n} devices`,stWs:"Open web apps",stCh:"WiFi channel",stSigN:["excellent","good","weak","very weak"],
+stDmx:"DMX output",stFps:n=>`${n} frames/s`,stHeap:"Free memory",stLeast:x=>`lowest: ${x}`,stFs:"Storage used",stReset:"Last start",stChip:"Processor",
+stResetN:{power:"powered on",software:"restart or update",crash:"program error",watchdog:"program froze",brownout:"low voltage",button:"reset button",other:"other"},
+stUp:(d,h,m)=>d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m} min`,restart:"Restart",factory:"Factory reset",
 tabFx:"Effects",master:"Master",masterDim:"Master dimmer",masterSpeed:"Master speed",masterHelp:"They act on everything at once: all fixtures, and the speed of effects, fades and shows.",
 tempo:"Tempo",tapHere:"Tap to the beat",tapHelp:"Tap at least 4 times to the music. The effects follow this tempo.",
 moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep"],size:"Size",mvBeats:"Beats per round",spread:"Fixtures one after another",
@@ -417,7 +437,14 @@ onStartup:"Induláskor",autoplay:"Automatikusan induló show (telefon nélkül i
 apSsid:"Saját hálózat neve (ESP32 hozzáférési pont)",apPass:"Saját hálózat jelszava (min. 8 karakter, üres = nyitott)",
 staSsid:"Otthoni WiFi neve (opcionális)",staPass:"Otthoni WiFi jelszava",host:"Név a hálózaton (→ http://NÉV.local)",
 artnetOn:"Art-Net fogadás bekapcsolva",universe:"Univerzum (QLC+-ban: Art-Net kimenet univerzuma, 0-tól számolva)",
-saveSettings:"Beállítások mentése",backup:"Biztonsági mentés",download:"Letöltés (.json)",restore:"Visszatöltés",system:"Rendszer",restart:"Újraindítás",factory:"Gyári visszaállítás",
+saveSettings:"Beállítások mentése",backup:"Biztonsági mentés",download:"Letöltés (.json)",restore:"Visszatöltés",system:"Rendszer",
+espStatus:"ESP32 állapota",stTemp:"Chip",stLoad:"Működik",stSig:"Otthoni WiFi",stNo:"nincs kapcsolat",stMax:"Legmagasabb indulás óta",stTempN:["rendben","meleg","túl meleg"],
+stHelp:"Ez a chip belsejének hőmérséklete, a panel ennél hűvösebb. Bekapcsolt WiFi mellett 40–60 °C a megszokott.",stRough:"Ennél az ESP32-nél a mérés csak tájékoztató.",
+stHot:"Túl meleg: vedd ki a zárt dobozból, vagy engedj hozzá több levegőt.",stBrown:"Legutóbb alacsony tápfeszültség miatt indult újra. Próbálj másik töltőt vagy USB-kábelt.",
+stSta:"Otthoni WiFi",stAp:"BeamPad WiFi",stPhones:n=>`${n} eszköz`,stWs:"Megnyitott felületek",stCh:"WiFi csatorna",stSigN:["kiváló","jó","gyenge","nagyon gyenge"],
+stDmx:"DMX kimenet",stFps:n=>`${n} képkocka/mp`,stHeap:"Szabad memória",stLeast:x=>`legkevesebb: ${x}`,stFs:"Foglalt tárhely",stReset:"Utolsó indulás",stChip:"Processzor",
+stResetN:{power:"bekapcsolás",software:"újraindítás vagy frissítés",crash:"programhiba",watchdog:"lefagyott a program",brownout:"alacsony tápfeszültség",button:"reset gomb",other:"egyéb"},
+stUp:(d,h,m)=>d?`${d} nap ${h} ó`:h?`${h} ó ${m} p`:`${m} perc`,restart:"Újraindítás",factory:"Gyári visszaállítás",
 tabFx:"Effektek",master:"Fő szabályzók",masterDim:"Fő fényerő",masterSpeed:"Fő sebesség",masterHelp:"Mindenre egyszerre hatnak: az összes lámpára, illetve az effektek, az áttűnések és a show-k sebességére.",
 tempo:"Tempó",tapHere:"Koppints a zene ütemére",tapHelp:"Koppints legalább 4-szer a zenére. Az effektek ezt a tempót követik.",
 moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás"],size:"Méret",mvBeats:"Egy kör ennyi ütés",spread:"A lámpák egymás után mozogjanak",
@@ -1205,7 +1232,7 @@ function renderSettings(){
   $("cApS").value=ed.apSsid;$("cApP").value=ed.apPass;$("cStS").value=ed.staSsid;$("cStP").value=ed.staPass;$("cHost").value=ed.host;
   $("cArt").checked=ed.artnet;$("cUni").value=ed.artnetUni;
   $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");
-  $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;
+  $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;renderStat();
 }
 $("langSeg").addEventListener("click",e=>{const l=e.target.dataset.l;if(!l)return;lang=l;localStorage.lang=l;applyI18n();if(cfg)renderAll()});
 $("fxList").addEventListener("change",e=>{
@@ -1376,11 +1403,46 @@ function sendFw(buf,progress){
 $("rst").onclick=async()=>{if(confirm(t("confirmRestart"))){await post("/api/restart");toast(t("restartingNow"))}};
 $("fac").onclick=async()=>{if(confirm(t("confirmFactory"))){await post("/api/factory");toast(t("factoryDone"))}};
 
+/* ---------- ESP32 status (refreshed while the Settings tab is open) ---------- */
+let stat=null,statBusy=false;
+const dbm=r=>`${String(r).replace("-","−")}\u00a0dBm`;   // these two characters keep it on one line
+const sigText=r=>`${t("stSigN")[r>=-60?0:r>=-70?1:r>=-80?2:3]} (${dbm(r)})`;
+const kb=b=>b>=1048576?`${(b/1048576).toFixed(1)} MB`:`${Math.round(b/1024)} KB`;
+function renderStat(){
+  const s=stat;if(!s)return;
+  const lv=s.temp>=85?2:s.temp>=70?1:0,m=Math.floor(s.up/60),li=(k,v)=>`<div class="stl"><span>${k}</span><b>${esc(v)}</b></div>`,
+    has=s.temp!==undefined,ph=s.ap.rssi;
+  $("stBox").innerHTML=`<div class="sts">
+      ${has?`<div class="${["ok","warm","hot"][lv]}"><b>${s.temp} °C</b><span>${t("stTemp")}: ${t("stTempN")[lv]}</span></div>`:""}
+      <div><b>${s.sta?dbm(s.sta.rssi):"–"}</b><span>${t("stSig")}</span></div>
+      <div><b>${t("stUp",Math.floor(m/1440),Math.floor(m/60)%24,m%60)}</b><span>${t("stLoad")}</span></div></div>
+    ${has&&lv===2?`<div class="warn">${t("stHot")}</div>`:""}${s.reset==="brownout"?`<div class="warn">${t("stBrown")}</div>`:""}
+    ${has?li(t("stMax"),`${s.tempMax} °C`):""}
+    ${li(t("stSta"),s.sta?`${s.sta.ssid} · ${s.sta.ip} · ${sigText(s.sta.rssi)}`:t("stNo"))}
+    ${li(t("stAp"),`${s.ap.ip} · ${t("stPhones",ph.length)}${ph.length?` (${ph.map(dbm).join(", ")})`:""}`)}
+    ${li(t("stCh"),s.ap.ch)}${li(t("stWs"),s.ws)}
+    ${li(t("stDmx"),t("stFps",s.dmx)+(s.art?" · Art-Net":""))}
+    ${li(t("stHeap"),`${kb(s.heap)} / ${kb(s.heapSize)} · ${t("stLeast",kb(s.heapMin))}`)}
+    ${li(t("stFs"),`${kb(s.fs)} / ${kb(s.fsSize)}`)}
+    ${li(t("stReset"),t("stResetN")[s.reset]||s.reset)}
+    ${li(t("stChip"),`${s.model} · ${s.mhz} MHz`)}
+    ${has?`<p class="mut" style="margin-bottom:0">${t("stHelp")}${info.chip==="esp32"?" "+t("stRough"):""}</p>`:""}`;
+  $("stCard").style.display="";
+}
+async function loadStat(){
+  if(statBusy||document.hidden||$("upB").disabled||!$("t-set").classList.contains("act"))return;
+  statBusy=true;
+  try{stat=await (await fetch("/api/status",{cache:"no-store",signal:later(5000)})).json();renderStat();$("stBox").classList.remove("old")}
+  catch(e){$("stBox").classList.add("old")}   // greyed out: these are the last known values
+  finally{statBusy=false}
+}
+setInterval(loadStat,4000);
+
 /* ---------- Navigation ---------- */
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x===b));
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="t-"+b.dataset.t));
-  if(b.dataset.t==="set")renderSettings();
+  if(b.dataset.t==="set"){renderSettings();loadStat()}
   if(b.dataset.t==="pads"){padEditing=false;renderPads()}else releaseAll();
   window.scrollTo(0,0);
 });
