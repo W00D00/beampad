@@ -45,7 +45,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.16.0"
+#define FW_VERSION "1.17.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -1265,10 +1265,30 @@ void sendSaved(AsyncWebServerRequest *r, bool restart = false) {
   r->send(200, "application/json", String("{\"ok\":true,\"rev\":") + String(dataRev) + (restart ? ",\"restart\":true}" : "}"));
 }
 
+uint32_t langSum = 0;          // checksum of /lang.json (the language file loaded in the web UI), 0 = there is none
+
+uint32_t checksum(const String &s) {      // FNV-1a
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < s.length(); i++) h = (h ^ (uint8_t)s[i]) * 16777619u;
+  return h ? h : 1;
+}
+
+void loadLangSum() {
+  String s = readFile("/lang.json", "");
+  langSum = s.length() ? checksum(s) : 0;
+}
+
+bool isLangFile(const String &s) {        // valid JSON with a language code; the texts are checked by the web UI
+  JsonDocument d, filter;
+  filter["_code"] = true;
+  return !deserializeJson(d, s, DeserializationOption::Filter(filter)) && d["_code"].is<const char *>();
+}
+
 String dataJson() {
   String s = "{\"fw\":\"" FW_VERSION "\",\"rev\":";
   s += String(dataRev); s += ",\"config\":";
   s += rawConfig; s += ",\"scenes\":"; s += rawScenes; s += ",\"shows\":"; s += rawShows; s += ",\"pads\":"; s += rawPads; s += ",\"pals\":"; s += rawPals; s += ",\"groups\":"; s += rawGroups;
+  s += ",\"lang\":"; s += String(langSum);
   s += ",\"ip\":\""; s += WiFi.localIP().toString(); s += "\",\"sta\":"; s += (WiFi.status() == WL_CONNECTED ? "true" : "false");
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   s += ",\"chip\":\"" CONFIG_IDF_TARGET "\",\"otaMax\":"; s += p ? (uint32_t)p->size : 0;
@@ -1482,6 +1502,20 @@ void setupHttp() {
     sendSaved(r);
   }, nullptr, collectBody);
 
+  // The language file: only the web UI uses it. An empty object removes it.
+  server.on("/api/lang", HTTP_GET, [](AsyncWebServerRequest *r) { r->send(200, "application/json", readFile("/lang.json", "{}")); });
+
+  server.on("/api/lang", HTTP_POST, [](AsyncWebServerRequest *r) {
+    String b;
+    if (!takeBody(r, b)) return;
+    bool none = b == "{}";
+    if (!none && !isLangFile(b)) return sendErr(r, "invalid language file");
+    if (none) LittleFS.remove("/lang.json");
+    else if (!writeFile("/lang.json", b)) return sendErr(r, "save failed");
+    lock(); langSum = none ? 0 : checksum(b); dataRev++; stateDirty = true; unlock();
+    r->send(200, "application/json", String("{\"ok\":true,\"rev\":") + String(dataRev) + ",\"lang\":" + String(langSum) + "}");
+  }, nullptr, collectBody);
+
   server.on("/api/update", HTTP_POST, otaDone, nullptr, otaBody);
 
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest *r) {
@@ -1493,7 +1527,7 @@ void setupHttp() {
     if (!ours(r)) return;
     LittleFS.remove("/config.json"); LittleFS.remove("/scenes.json"); LittleFS.remove("/shows.json");
     LittleFS.remove("/pads.json"); LittleFS.remove("/pals.json"); LittleFS.remove("/groups.json");
-    LittleFS.remove("/tempo.txt"); LittleFS.remove("/last.json"); bpmSaveAt = 0;
+    LittleFS.remove("/tempo.txt"); LittleFS.remove("/last.json"); LittleFS.remove("/lang.json"); bpmSaveAt = 0;
     restartIn(800); sendOk(r);
   });
 
@@ -1524,6 +1558,7 @@ void setup() {
   mtx = xSemaphoreCreateMutex();
 
   if (!LittleFS.begin(true)) Serial.println("LittleFS error!");
+  loadLangSum();
 
   rawConfig = readFile("/config.json", DEFAULT_CONFIG);
   if (!parseConfig(rawConfig, cfg)) { rawConfig = DEFAULT_CONFIG; parseConfig(rawConfig, cfg); }

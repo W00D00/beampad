@@ -2,7 +2,7 @@
 
 🇭🇺 Magyarul: [manual.hu.md](manual.hu.md)
 
-Version: 1.16.0. Wiring and installation are in the [README](../README.md).
+Version: 1.17.0. Wiring and installation are in the [README](../README.md).
 
 **Contents**
 
@@ -21,8 +21,9 @@ Version: 1.16.0. Wiring and installation are in the [README](../README.md).
 13. [Backup](#13-backup)
 14. [ESP32 status](#14-esp32-status)
 15. [Using QLC+](#15-using-qlc)
-16. [Troubleshooting](#16-troubleshooting)
-17. [Safety](#17-safety)
+16. [Language and translation](#16-language-and-translation)
+17. [Troubleshooting](#17-troubleshooting)
+18. [Safety](#18-safety)
 
 ## 1. First steps
 
@@ -186,7 +187,38 @@ Near the bottom of *Settings*, refreshed every few seconds. The temperature is m
 
 Enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on the network the ESP32 is on. While Art-Net data arrives, the ESP32 outputs it (a yellow banner shows this); after 3 seconds without data it returns to its own control.
 
-## 16. Troubleshooting
+## 16. Language and translation
+
+<img src="img/en-language.jpg" width="250" alt="Language and translation">
+
+The app starts in the phone's language if there is a translation for it, otherwise in English. Choose another one under *Settings → Language*, on each phone separately. English and Hungarian are built in.
+
+**Making a new language**, without programming:
+
+1. *Settings → Language*: pick the language you translate from, then tap **Download this language**. A computer is more convenient for this.
+2. Open the downloaded `.json` file in a text editor (Notepad, TextEdit, VS Code). Word is not suitable.
+3. Set `_code` to the code of the language (e.g. `de`, `fr`, `pt-BR`), and `_language` to its name as it should appear in the list (e.g. `Deutsch`).
+4. In each line change only the text after the colon, keep the name before it.
+5. Save it, then load it with **Load language file**. The app switches to it at once, and it appears in the list on the other phones too.
+
+```json
+ "fade": "Überblendung",
+ "confirmDel": "{1} löschen?",
+ "steps": {"one": "{1} Schritt", "other": "{1} Schritte"},
+```
+
+About the file:
+
+- BeamPad puts a name or a number in place of `{1}`, `{2}`. Keep them, but they can go anywhere in the sentence.
+- A `{"one": …, "other": …}` text depends on the number: `one` is the singular, `other` the rest. If the language has more forms, you can add `few` and `many` (e.g. Polish). If it has only one form, a plain text is enough.
+- Keep the quotes, commas and brackets in place. For a quote inside a text use `“ ”` or `\"`. `\n` is a line break. A text cannot contain `<`.
+- Whatever is missing or faulty appears in English, and the app tells you which ones these are. You can load a half-finished file too.
+- If `_code` is that of a built-in language (e.g. `en`), the file replaces the texts of that one. You can fix a typo this way.
+- The ESP32 holds one loaded language at a time. It stays there after a firmware update; new texts of the new version are in English until you translate them. It is not part of the backup file and a factory reset deletes it, so keep the file.
+
+**Building it in for everyone:** put the finished file into the project's `lang` folder, named after its code (e.g. `de.json`), run `python3 tools/embed.py`, then compile the firmware. It appears in the list by itself, no code has to be changed. You can build in several languages.
+
+## 17. Troubleshooting
 
 | Symptom | What to check |
 |---------|---------------|
@@ -198,7 +230,7 @@ Enable *Settings → Art-Net*. In QLC+ set the universe output to **Art-Net** on
 | Wrong channel moves | Fix the channel map in Settings |
 | Forgotten WiFi password | Re-upload with *Tools → Erase All Flash Before Sketch Upload: Enabled*; this wipes everything and restores the default beampad123 |
 
-## 17. Safety
+## 18. Safety
 
 - **Never look into the beam**, least of all the laser, and do not point it at people or animals.
 - Fast flashing can trigger seizures in people with photosensitive epilepsy.

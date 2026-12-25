@@ -27,7 +27,7 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - ESP32 status in Settings: chip temperature, WiFi signal, connected phones, memory, uptime
 - Backup download / restore (.json)
 - Several phones at once: a change saved on one shows up on the others
-- Bilingual UI (English / Hungarian), follows the phone's language, switchable in Settings
+- English and Hungarian UI, follows the phone's language, switchable in Settings. **Other languages can be added with a language file**, without changing the code ([how to translate](docs/manual.md#16-language-and-translation))
 
 **Default fixture:** 13-channel “super mini moving head” (per its manual):
 1 Pan · 2 Tilt · 3 Movement speed · 4 Dimmer · 5 Strobe · 6 Red · 7 Green · 8 Blue · 9 White · 10 Laser · 11 Light ring effect · 12 Light ring speed · 13 Macro/mode.
@@ -234,8 +234,10 @@ To make the `.bin` files yourself: *Sketch → Export Compiled Binary*, then use
 
 - `beampad/main.cpp` – the firmware
 - `docs/` – user manual in English and Hungarian, also as PDF
-- `beampad/index_html.h` – the web UI, generated from `web/index.html`
-- `web/index.html` – web UI source (English and Hungarian). After editing run `python3 tools/embed.py` to regenerate `index_html.h`.
+- `beampad/index_html.h` – the web UI, generated from `web/index.html` and `lang/`
+- `web/index.html` – web UI source
+- `lang/` – the texts of the web UI, one file per language ([how to translate](docs/manual.md#16-language-and-translation))
+- `tools/embed.py` – puts the web UI and the languages into `index_html.h`. Run `python3 tools/embed.py` after editing either of them. It also lists missing or faulty texts.
 - `wiring.svg` / `wiring.hu.svg` – wiring diagram (English / Hungarian)
 - `platformio.ini` – PlatformIO alternative
 

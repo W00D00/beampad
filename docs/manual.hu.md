@@ -2,7 +2,7 @@
 
 🇬🇧 English: [manual.md](manual.md)
 
-Verzió: 1.16.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
+Verzió: 1.17.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
 
 **Tartalom**
 
@@ -21,8 +21,9 @@ Verzió: 1.16.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md)
 13. [Biztonsági mentés](#13-biztonsági-mentés)
 14. [Az ESP32 állapota](#14-az-esp32-állapota)
 15. [QLC+ használata](#15-qlc-használata)
-16. [Hibaelhárítás](#16-hibaelhárítás)
-17. [Biztonság](#17-biztonság)
+16. [Nyelv és fordítás](#16-nyelv-és-fordítás)
+17. [Hibaelhárítás](#17-hibaelhárítás)
+18. [Biztonság](#18-biztonság)
 
 ## 1. Első lépések
 
@@ -186,7 +187,38 @@ A *Beállítások* alján, pár másodpercenként frissül. A hőmérsékletet a
 
 *Beállítások → Art-Net* bekapcsolása. A QLC+-ban az univerzum kimenetének válaszd az **Art-Net**-et azon a hálózaton, amelyen az ESP32 is van. Amíg érkezik Art-Net jel, az ESP32 azt adja ki, és a felületen sárga sáv jelzi ezt. Ha a jel 3 másodpercig nem jön, visszaáll a saját vezérlésre.
 
-## 16. Hibaelhárítás
+## 16. Nyelv és fordítás
+
+<img src="img/hu-language.jpg" width="250" alt="Nyelv és fordítás">
+
+A felület a telefon nyelvén indul, ha van ilyen fordítása, különben angolul. A nyelvet a *Beállítások → Nyelv* listában választhatod ki, minden telefonon külön. A magyar és az angol beépített.
+
+**Új nyelv készítése**, programozás nélkül:
+
+1. *Beállítások → Nyelv*: válaszd ki azt a nyelvet, amelyikből fordítasz, majd nyomd meg az **Ennek a nyelvnek a letöltése** gombot. Ezt számítógépen kényelmesebb megtenni.
+2. Nyisd meg a letöltött `.json` fájlt egy szövegszerkesztőben (Jegyzettömb, TextEdit, VS Code). Word nem jó hozzá.
+3. A `_code` legyen a nyelv kódja (pl. `de`, `fr`, `pt-BR`), a `_language` pedig a neve úgy, ahogy a listában látszódjon (pl. `Deutsch`).
+4. Minden sorban csak a kettőspont utáni szöveget írd át, az előtte álló név maradjon.
+5. Mentsd el, majd töltsd be a **Nyelvi fájl betöltése** gombbal. A felület azonnal átvált rá, és a többi telefonon is megjelenik a listában.
+
+```json
+ "fade": "Überblendung",
+ "confirmDel": "{1} löschen?",
+ "steps": {"one": "{1} Schritt", "other": "{1} Schritte"},
+```
+
+Tudnivalók a fájlhoz:
+
+- A `{1}`, `{2}` helyére a program ír be nevet vagy számot. Ezek maradjanak benne, de a mondaton belül bárhova kerülhetnek.
+- A `{"one": …, "other": …}` szöveg a számtól függ: `one` az egyes szám, `other` a többi. Ha a nyelvben több alak van, `few` és `many` is megadható (pl. lengyel). Ha csak egy alak van, elég egy sima szöveg.
+- Az idézőjelek, a vesszők és a zárójelek maradjanak a helyükön. A szövegen belül `“ ”` vagy `\"` legyen az idézőjel. A `\n` új sort jelent. `<` jel nem lehet a szövegben.
+- Ami hiányzik vagy hibás, az angolul jelenik meg, és a program kiírja, melyek ezek. Félkész fájlt is betölthetsz.
+- Ha a `_code` egy beépített nyelvé (pl. `hu`), a fájl annak a szövegeit cseréli le. Így egy elírást is javíthatsz.
+- Egyszerre egy betöltött nyelv lehet az ESP32-n. A program frissítése után is megmarad, az új verzió új szövegei angolul jelennek meg, amíg le nem fordítod őket. A biztonsági mentésben nincs benne, a gyári visszaállítás törli, ezért a fájlt őrizd meg.
+
+**Beépítés mindenkinek:** a kész fájlt a kódja nevén (pl. `de.json`) tedd a projekt `lang` mappájába, futtasd a `python3 tools/embed.py` parancsot, majd fordítsd le a programot. A listában magától megjelenik, kódot nem kell módosítani. Több nyelv is beépíthető.
+
+## 17. Hibaelhárítás
 
 | Tünet | Mit nézz meg |
 |-------|--------------|
@@ -198,7 +230,7 @@ A *Beállítások* alján, pár másodpercenként frissül. A hőmérsékletet a
 | Rossz csatorna mozdul | Javítsd a csatornakiosztást a Beállításokban |
 | Elfelejtett WiFi jelszó | A Serial Monitorban látszik a hálózat neve. Új feltöltés előtt az Arduino IDE-ben a *Tools → Erase All Flash: Enabled* opció mindent töröl, és visszaáll az alapértelmezett beampad123. |
 
-## 17. Biztonság
+## 18. Biztonság
 
 - **Soha ne nézz a fénysugárba**, a lézerbe különösen ne, és ne irányítsd emberre vagy állatra.
 - A gyors villogás fényérzékeny epilepsziásoknál rohamot válthat ki.

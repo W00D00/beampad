@@ -280,7 +280,10 @@ button.b.go{background:#1f9d4d;color:#fff}
   <section id="t-set">
     <div class="card">
       <h2 data-i18n="language"></h2>
-      <div class="seg" id="langSeg"><button data-l="en">English</button><button data-l="hu">Magyar</button></div>
+      <select id="langSel"></select>
+      <div class="row" style="margin-top:8px"><button class="b s" id="langLoad" data-i18n="langLoad"></button><button class="b s" id="langGet" data-i18n="langGet"></button><input type="file" id="langF" accept=".json,application/json" style="display:none"></div>
+      <div class="row" id="langOn" style="display:none;margin-top:8px"><span class="mut grow" id="langMsg" style="overflow-wrap:anywhere"></span><button class="b s d" id="langDel" data-i18n="langDel"></button></div>
+      <p class="mut" style="margin-bottom:0" data-i18n="langHelp"></p>
     </div>
     <div class="card">
       <h2 data-i18n="fixtures"></h2>
@@ -370,167 +373,50 @@ button.b.go{background:#1f9d4d;color:#fff}
 <script>
 const $=id=>document.getElementById(id);
 
-/* ---------- Translations (English / Hungarian) ---------- */
-const I18N={
-en:{stop:"■ Stop",blackout:"Blackout",blackoutTip:"Turns the light off; the head does not move",
-artnetActive:"Art-Net control active (e.g. QLC+). While Art-Net data arrives, the ESP32 outputs it.",
-center:"Center",fine:"Fine",dimmer:"Dimmer",colors:"Colors",saveScene:"＋ Save as scene",defaults:"Defaults",allChannels:"All channels",
-fadeTime:"Fade time",noScenes:"No scenes yet. Set up the light on the Live tab, then tap “Save as scene”.",
-newShow:"＋ New show",editShow:"Edit show",name:"Name",loop:"Loop at the end",addStep:"＋ Step",
-stepHelp:"Fade = seconds to blend in from the previous step. Hold = seconds to stay like this afterwards. A step that waits for GO stays until you press the big GO button, which appears while the show runs.",
-save:"Save",cancel:"Cancel",del:"Delete",language:"Language",fixtures:"Fixtures",addFixture:"＋ New fixture",dupFixture:"＋ Copy of the last one",
-fixtureHelp:"The start address is what you set on the fixture's display (e.g. A001 = 1, A014 = 14). The type decides what appears on the Live tab (pan/tilt pad, dimmer, colors). With “fade” off the channel jumps instead of fading (modes, laser, strobe). Once a channel map is right, “Save as type” keeps it, so you can pick it for the next fixture.",
-onStartup:"On startup",autoplay:"What to start with (works without a phone)",lastState:"Last state",lastHelp:"The last state is saved 3 seconds after a change. The laser stays off after power-up until you touch a control.",
-apSsid:"Own network name (ESP32 access point)",apPass:"Own network password (min. 8 characters, empty = open)",
-staSsid:"Home WiFi name (optional)",staPass:"Home WiFi password",host:"Network name (→ http://NAME.local)",
-artnetOn:"Receive Art-Net",universe:"Universe (in QLC+: the Art-Net output universe, counted from 0)",
-saveSettings:"Save settings",backup:"Backup",download:"Download (.json)",restore:"Restore",system:"System",
-espStatus:"ESP32 status",stTemp:"Chip",stLoad:"Running for",stSig:"Home WiFi",stNo:"not connected",stMax:"Highest since start",stTempN:["normal","warm","too hot"],
-stHelp:"This is the temperature inside the chip; the board itself is cooler. With the WiFi on, 40–60 °C is usual.",stRough:"On this ESP32 the reading is only a rough guide.",
-stHot:"Too hot: take it out of its closed box or let more air reach it.",stBrown:"The last restart was caused by low voltage. Try another charger or USB cable.",
-stSta:"Home WiFi",stAp:"BeamPad WiFi",stPhones:n=>n===1?"1 device":`${n} devices`,stWs:"Open web apps",stCh:"WiFi channel",stSigN:["excellent","good","weak","very weak"],
-stDmx:"DMX output",stFps:n=>`${n} frames/s`,stHeap:"Free memory",stLeast:x=>`lowest: ${x}`,stFs:"Storage used",stReset:"Last start",stChip:"Processor",
-stResetN:{power:"powered on",software:"restart or update",crash:"program error",watchdog:"program froze",brownout:"low voltage",button:"reset button",other:"other"},
-stUp:(d,h,m)=>d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m} min`,restart:"Restart",factory:"Factory reset",
-tabFx:"Effects",master:"Master",masterDim:"Master dimmer",masterSpeed:"Master speed",masterHelp:"They act on everything at once: all fixtures, and the speed of effects, fades and shows.",
-tempo:"Tempo",tapHere:"Tap to the beat",tapHelp:"Tap at least 4 times to the music. The effects follow this tempo.",
-moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep","Random"],size:"Size",mvBeats:"Speed: beats per round",mvBeatsR:"Speed: beats until the next spot",slow:"slow",fast:"fast",spread:"Fixtures one after another",
-panDeg:"Pan range (°)",tiltDeg:"Tilt range (°)",
-mvHelp:"The middle of the movement is the spot set on the Live tab's pad. The circle and the figure 8 are smoothest with the pad centered. Tap the active button again to stop.",
-colorFx:"Color effects",colorFxNames:["Rainbow","Chase","Pulse"],cxBeats:["Speed: beats per round","Speed: beats per step","Speed: beats per pulse"],
-fxOn:n=>`✦ ${n}`,dimAt:n=>`dimmer ${n}%`,speedAt:n=>`speed ${n}%`,
-tabPads:"Pads",noPads:"No pads yet. A pad is a big button for a scene, a show, an effect or a palette. Tap “New pad” to make the first one.",
-padAdd:"＋ New pad",padEdit:"✎ Edit",padDone:"✓ Done",padEdHelp:"Tap a pad to change, move or delete it.",padNew:"New pad",padChange:"Edit pad",padDoes:"What it starts",color:"Color",padMode:"How it works",
-padModes:["Stays on","While held"],padModeHelp:["The first tap turns it on, the second one turns it off. For a scene or a show that means the light goes out.","It works only while you hold it down, then everything carries on as before. A held scene changes the light but does not move the head."],
-padPalHelp:["A tap sets it, and it stays until you choose something else. Everything else stays as it is.","It works only while you hold it down, then everything carries on as before."],
-fanPan:"Fan sideways",fanTilt:"Fan up and down",fanCol:"Color fan",apply:"Apply",
-grpNew:"Group",grpTitle:"Groups",grpHelp:"A group selects several fixtures with one tap. “Update” changes it to the fixtures selected now.",grpName:"Group name:",grpDel:n=>`Delete the group ${n}? The fixtures stay.`,grpUp:n=>`Change ${n} to the fixtures selected now?`,grpTwo:"Select at least two fixtures first",maxGrp:"At most 20 groups",
-palPos:"Saved positions",palCol:"My colors",palNewPos:"Position",palNewCol:"Color",palName:"Name:",palSaved:n=>`Saved: ${n}`,maxPals:"At most 64 palettes",palNoColor:"Set a color first",
-palHelp:"“Update” overwrites it with what is set on the Live tab now. Scenes saved while it was in use follow the change.",palUpdate:"Update",palUsed:(s,p)=>`${s} scene${s===1?"":"s"}, ${p} pad${p===1?"":"s"}`,
-palConfirmUp:n=>`Overwrite ${n} with the current setting?`,palConfirmDel:n=>`Delete ${n}? Scenes made with it keep their look, pads made with it stop working.`,palNoSel:"The selected fixture cannot do this",
-sceneFollows:n=>`Scene saved. It follows: ${n}`,
-padHold:"hold",maxPads:"At most 48 pads",padGone:"What this pad started was deleted",padSaved:"Pad saved",padLost:"(deleted)",
-tabLive:"Live",tabScenes:"Scenes",tabShows:"Shows",tabSettings:"Settings",
-all:"All",fixture:"Fixture",sameOthers:n=>` (+${n} other fixture${n>1?"s":""} the same way)`,
-error:"Error: ",migrated:"Channel map updated to the manufacturer's manual",
-sceneName:"Scene name:",scene:"Scene",sceneSaved:"Scene saved",saved:"Saved",sec:"s",
-sceneMenu:n=>`“${n}”\n1 = rename\n2 = overwrite with current settings\n3 = move up\n4 = move down\n5 = delete`,
-newName:"New name:",confirmDel:n=>`Delete ${n}?`,
-steps:"steps",loops:"loops",noShows:"No shows yet. Save a few scenes first, then chain them here.",
-needScene:"Save at least one scene first",confirmDelShow:"Delete this show?",
-stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",goStep:"Waits for GO",goAll:"Every step waits for the GO button",goSteps:"with GO button",cueBack:"◀ Back",goTip:"Step through it by hand",shHelp:"▶ plays the show by itself. With GO you step through it: every scene stays until you press the big GO button that appears at the top.",sceneUsed:s=>`These shows use it: ${s}. They will leave out this step.`,lostScene:"⚠ deleted scene",lostSome:n=>n===1?"The scene of 1 step was deleted, it is left out":`The scenes of ${n} steps were deleted, they are left out`,lostAll:"All of its scenes were deleted, it cannot be played. Tap ✎ to fix it.",lostEdit:n=>n===1?"The scene of 1 step was deleted. Pick another one for it, or remove the step.":`The scenes of ${n} steps were deleted. Pick others for them, or remove the steps.`,lostDrop:"Remove",cueNext:n=>`Next: ${n}`,cueEnd:"End of the show",needStep:"Add at least one step",showSaved:"Show saved",
-playing:(n,i,c,s)=>`▶ ${n} – step ${i}/${c}${s?": "+s:""}`,
-start:"Start address",channels:"channels",chOpen:"Channels ▲",chClosed:"Channels ▼",overlap:"⚠ Address range overlaps another fixture.",
-def:"Default:",fades:"fade",addCh:"＋ Channel",loadType:"Change type",saveType:"Save as type",none:"– none (default values) –",
-staOk:(ip,h)=>`Home WiFi: connected, IP: ${ip} (or http://${h}.local)`,staFail:"Home WiFi: not connected",
-confirmDelFx:n=>`Delete ${n}? (After “Save settings” its values in scenes and palettes are lost too.)`,max32:"At most 32 channels",channel:"Channel",
-pickNew:"Which fixture type?",pickChange:n=>`New type for ${n}`,ownTypes:"My types",builtin:"Built-in types",
-noTypes:"None yet. Set up a fixture's channels, then tap “Save as type”.",typicalNote:"Typical channel orders. Check them against your fixture's manual, as makers differ.",
-qxLoad:"Load a fixture profile (.qxf)",qxHelp:"QLC+ fixture files. There are more than a thousand, see the manual for where to get them.",qxPick:"Which mode is set on the fixture?",qxBad:"This is not a QLC+ fixture profile (.qxf)",qxNote:"Compare the channels with the fixture's manual, as profiles can contain mistakes.",qxMany:"More than 32 channels: BeamPad cannot use this mode",qxCells:"It has several heads or segments: the pad and the color buttons control the first one, the others have sliders under All channels.",qxBack:"◀ Back",
-typeName:"Type name:",typeSaved:"Type added – tap “Save settings” to keep it",confirmOverType:n=>`There is already a type called ${n}. Overwrite it?`,
-confirmDelType:n=>`Delete the type ${n}? (Fixtures already using it stay as they are.)`,maxTypes:"At most 20 own types",
-confirmLoadType:(f,n)=>`Replace the channel map of ${f} with ${n}? Scenes saved with the old map may look wrong.`,
-noAddr:"No free DMX address range is long enough",tooBig:"Too much data: delete a few of your own types",
-builtins:["Mini moving head","LED PAR, dimmer + RGB","LED PAR, dimmer + RGBW","RGB light","RGBW light","Simple dimmer"],max16:"At most 16 fixtures",added:"Added – don't forget to save",changed:"Changed – don't forget to save",
-pass8:"The BeamPad WiFi password must be 8 to 63 characters",ssid32:"A WiFi name can be at most 32 characters (accented letters count as two)",
-errFull:"Not saved: the storage of the ESP32 is full",errBig:"Not saved: too much data in one list",changedElse:"Another phone has changed something meanwhile. The latest data is loaded, please try again.",max512:"At most 512 channels in total",
-restarting:"Saved. The ESP32 restarts because of the WiFi change…",settingsSaved:"Settings saved",
-confirmImport:"Overwrite the current scenes, shows and settings?",restored:"Restored",badFile:"Invalid file",
-confirmRestart:"Restart the ESP32?",restartingNow:"Restarting…",confirmFactory:"ALL scenes, shows and settings will be deleted. Are you sure?",
-update:"Firmware update",updateHelp:"Pick the .bin file made for your ESP32. Scenes, shows and settings are kept. The light may freeze during the update.",
-pickFw:"Choose .bin file",notFw:"This is not a BeamPad firmware file (.bin)",wrongChip:(a,b)=>`This file is for ${a}, but your board is ${b}`,
-noOta:"This partition scheme has no room for updates. Upload over USB with Minimal SPIFFS.",
-confirmUpdate:(a,b)=>`Update from ${a} to ${b}? Do not unplug the ESP32 until it is done.`,uploading:p=>`Uploading… ${p}%`,
-upWait:"Uploaded. The ESP32 restarts… If the phone left the BeamPad WiFi, connect again.",upDone:v=>`Done, version ${v} is running`,
-upFail:"Update failed, the old version is still running. ",upOld:v=>`Version ${v} is running: the new one did not start, or the update did not finish.`,
-upGone:"The ESP32 does not answer. Check that the phone is on the BeamPad WiFi, then reload the page.",
-factoryDone:"Factory reset, restarting…",noConn:"Cannot reach the ESP32",
-types:{pan:"Pan",panfine:"Pan fine",tilt:"Tilt",tiltfine:"Tilt fine",dimmer:"Dimmer",red:"Red",green:"Green",blue:"Blue",white:"White",amber:"Amber",uv:"UV",strobe:"Strobe",speed:"Speed",laser:"Laser",function:"Function",color:"Color wheel",gobo:"Gobo",generic:"Other"},
-colorNames:["Red","Green","Blue","White","Yellow","Orange","Purple","Pink","Cyan","Warm","All","Off"],
-defCh:["Pan (X)","Tilt (Y)","Movement speed","Dimmer","Strobe","Red","Green","Blue","White","Green laser","Light ring effect","Light ring speed","Macro / mode"]},
-hu:{stop:"■ Stop",blackout:"Sötét",blackoutTip:"Kioltja a fényt, a lámpa nem mozdul",
-artnetActive:"Art-Net vezérlés aktív (pl. QLC+). Amíg jön Art-Net jel, az ESP32 azt adja ki.",
-center:"Középre",fine:"Finom",dimmer:"Fényerő",colors:"Színek",saveScene:"＋ Mentés jelenetként",defaults:"Alap",allChannels:"Összes csatorna",
-fadeTime:"Áttűnés ideje",noScenes:"Még nincs jelenet. Az „Élő” fülön állítsd be a lámpát, majd nyomd meg a „Mentés jelenetként” gombot.",
-newShow:"＋ Új show",editShow:"Show szerkesztése",name:"Név",loop:"Ismétlés a végén (körbe megy)",addStep:"＋ Lépés",
-stepHelp:"Áttűnés = ennyi másodperc alatt úszik át az előzőből. Kitartás = utána ennyi ideig marad így. A GO gombra váró lépés addig marad, amíg meg nem nyomod a nagy GO gombot, ami a show futásakor jelenik meg.",
-save:"Mentés",cancel:"Mégse",del:"Törlés",language:"Nyelv",fixtures:"Lámpák",addFixture:"＋ Új lámpa",dupFixture:"＋ Másolat az utolsóról",
-fixtureHelp:"A kezdőcím az, amit a lámpa kijelzőjén beállítasz (pl. A001 = 1, A014 = 14). A típus határozza meg, mi jelenik meg az Élő fülön (pan/tilt pad, fényerő, színek). Az „áttűnik” kikapcsolva a csatorna ugrik, nem úszik (módok, lézer, strobo). Ha egy lámpa kiosztása jó, a „Mentés típusként” gombbal elteheted, és a következő lámpánál a listából választhatod.",
-onStartup:"Induláskor",autoplay:"Mivel induljon (telefon nélkül is megy)",lastState:"Utolsó állapot",lastHelp:"Az utolsó állapot 3 másodperccel a változás után mentődik el. A lézer bekapcsolás után addig nem világít, amíg a kezelőfelülethez nem nyúlsz.",
-apSsid:"Saját hálózat neve (ESP32 hozzáférési pont)",apPass:"Saját hálózat jelszava (min. 8 karakter, üres = nyitott)",
-staSsid:"Otthoni WiFi neve (opcionális)",staPass:"Otthoni WiFi jelszava",host:"Név a hálózaton (→ http://NÉV.local)",
-artnetOn:"Art-Net fogadás bekapcsolva",universe:"Univerzum (QLC+-ban: Art-Net kimenet univerzuma, 0-tól számolva)",
-saveSettings:"Beállítások mentése",backup:"Biztonsági mentés",download:"Letöltés (.json)",restore:"Visszatöltés",system:"Rendszer",
-espStatus:"ESP32 állapota",stTemp:"Chip",stLoad:"Működik",stSig:"Otthoni WiFi",stNo:"nincs kapcsolat",stMax:"Legmagasabb indulás óta",stTempN:["rendben","meleg","túl meleg"],
-stHelp:"Ez a chip belsejének hőmérséklete, a panel ennél hűvösebb. Bekapcsolt WiFi mellett 40–60 °C a megszokott.",stRough:"Ennél az ESP32-nél a mérés csak tájékoztató.",
-stHot:"Túl meleg: vedd ki a zárt dobozból, vagy engedj hozzá több levegőt.",stBrown:"Legutóbb alacsony tápfeszültség miatt indult újra. Próbálj másik töltőt vagy USB-kábelt.",
-stSta:"Otthoni WiFi",stAp:"BeamPad WiFi",stPhones:n=>`${n} eszköz`,stWs:"Megnyitott felületek",stCh:"WiFi csatorna",stSigN:["kiváló","jó","gyenge","nagyon gyenge"],
-stDmx:"DMX kimenet",stFps:n=>`${n} képkocka/mp`,stHeap:"Szabad memória",stLeast:x=>`legkevesebb: ${x}`,stFs:"Foglalt tárhely",stReset:"Utolsó indulás",stChip:"Processzor",
-stResetN:{power:"bekapcsolás",software:"újraindítás vagy frissítés",crash:"programhiba",watchdog:"lefagyott a program",brownout:"alacsony tápfeszültség",button:"reset gomb",other:"egyéb"},
-stUp:(d,h,m)=>d?`${d} nap ${h} ó`:h?`${h} ó ${m} p`:`${m} perc`,restart:"Újraindítás",factory:"Gyári visszaállítás",
-tabFx:"Effektek",master:"Fő szabályzók",masterDim:"Fő fényerő",masterSpeed:"Fő sebesség",masterHelp:"Mindenre egyszerre hatnak: az összes lámpára, illetve az effektek, az áttűnések és a show-k sebességére.",
-tempo:"Tempó",tapHere:"Koppints a zene ütemére",tapHelp:"Koppints legalább 4-szer a zenére. Az effektek ezt a tempót követik.",
-moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás","Véletlen"],size:"Méret",mvBeats:"Sebesség: egy kör ennyi ütés",mvBeatsR:"Sebesség: ennyi ütésenként új hely",slow:"lassú",fast:"gyors",spread:"A lámpák egymás után mozogjanak",
-panDeg:"Pan tartomány (°)",tiltDeg:"Tilt tartomány (°)",
-mvHelp:"A mozgás közepe az a pont, amit az Élő fül padján beállítasz. A kör és a nyolcas akkor a legsimább, ha a pad középen áll. Az aktív gombra újra koppintva leáll.",
-colorFx:"Színeffektek",colorFxNames:["Szivárvány","Futófény","Pulzálás"],cxBeats:["Sebesség: egy kör ennyi ütés","Sebesség: egy lépés ennyi ütés","Sebesség: egy pulzálás ennyi ütés"],
-fxOn:n=>`✦ ${n}`,dimAt:n=>`fényerő ${n}%`,speedAt:n=>`sebesség ${n}%`,
-tabPads:"Gombok",noPads:"Még nincs gyorsgomb. Egy gyorsgomb jelenetet, show-t, effektet vagy palettát indít. Az „Új gomb” gombbal készítheted el az elsőt.",
-padAdd:"＋ Új gomb",padEdit:"✎ Szerkesztés",padDone:"✓ Kész",padEdHelp:"Koppints egy gombra, ha módosítani, áthelyezni vagy törölni szeretnéd.",padNew:"Új gyorsgomb",padChange:"Gyorsgomb szerkesztése",padDoes:"Mit indítson",color:"Szín",padMode:"Hogyan működjön",
-padModes:["Bekapcsolva marad","Nyomva tartva"],padModeHelp:["Az első koppintás bekapcsolja, a második ki. Jelenetnél és show-nál a kikapcsolás azt jelenti, hogy a fény kialszik.","Csak addig működik, amíg nyomva tartod, utána minden megy tovább, ahogy előtte. A nyomva tartott jelenet a fényt váltja, a fejet nem mozdítja."],
-padPalHelp:["Koppintásra beáll, és úgy marad, amíg mást nem választasz. Minden más marad, ahogy volt.","Csak addig működik, amíg nyomva tartod, utána minden megy tovább, ahogy előtte."],
-fanPan:"Legyező oldalra",fanTilt:"Legyező fel-le",fanCol:"Színlegyező",apply:"Alkalmaz",
-grpNew:"Csoport",grpTitle:"Csoportok",grpHelp:"A csoport egy koppintással több lámpát jelöl ki. A „Frissítés” a most kijelölt lámpákra cseréli a tartalmát.",grpName:"Csoport neve:",grpDel:n=>`Törlöd ezt a csoportot: ${n}? A lámpák megmaradnak.`,grpUp:n=>`Lecseréled a most kijelölt lámpákra? ${n}`,grpTwo:"Előbb jelölj ki legalább két lámpát",maxGrp:"Legfeljebb 20 csoport",
-palPos:"Mentett pozíciók",palCol:"Saját színek",palNewPos:"Pozíció",palNewCol:"Szín",palName:"Név:",palSaved:n=>`Elmentve: ${n}`,maxPals:"Legfeljebb 64 paletta",palNoColor:"Előbb állíts be egy színt",
-palHelp:"A „Frissítés” felülírja azzal, ami most az Élő fülön be van állítva. A vele mentett jelenetek követik a változást.",palUpdate:"Frissítés",palUsed:(s,p)=>`${s} jelenet, ${p} gyorsgomb`,
-palConfirmUp:n=>`Felülírod a mostani beállítással? ${n}`,palConfirmDel:n=>`Törlöd: ${n}? A vele mentett jelenetek megmaradnak olyannak, amilyenek, a hozzá készült gyorsgombok nem működnek tovább.`,palNoSel:"A kiválasztott lámpa ezt nem tudja",
-sceneFollows:n=>`Jelenet elmentve. Követi: ${n}`,
-padHold:"tartsd",maxPads:"Legfeljebb 48 gyorsgomb",padGone:"Amit ez a gomb indított, azt törölted",padSaved:"Gyorsgomb elmentve",padLost:"(törölve)",
-tabLive:"Élő",tabScenes:"Jelenetek",tabShows:"Show-k",tabSettings:"Beállítások",
-all:"Mind",fixture:"Lámpa",sameOthers:n=>` (+${n} másik lámpa ugyanígy)`,
-error:"Hiba: ",migrated:"Csatornakiosztás frissítve a gyári leírás szerint",
-sceneName:"Jelenet neve:",scene:"Jelenet",sceneSaved:"Jelenet elmentve",saved:"Mentve",sec:"mp",
-sceneMenu:n=>`„${n}”\n1 = átnevezés\n2 = felülírás a mostani beállítással\n3 = előrébb\n4 = hátrébb\n5 = törlés`,
-newName:"Új név:",confirmDel:n=>`Törlöd: ${n}?`,
-steps:"lépés",loops:"ismétlődik",noShows:"Még nincs show. Előbb ments el pár jelenetet, aztán itt fűzd össze őket.",
-needScene:"Előbb ments el legalább egy jelenetet",confirmDelShow:"Törlöd ezt a show-t?",
-stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",goStep:"GO gombra vár",goAll:"Minden lépés a GO gombra várjon",goSteps:"GO gombbal",cueBack:"◀ Vissza",goTip:"Léptetés kézzel",shHelp:"A ▶ magától játssza le a show-t. A GO-val te lépteted: minden jelenet addig marad, amíg meg nem nyomod a fent megjelenő nagy GO gombot.",sceneUsed:s=>`Ezek a show-k használják: ${s}. Náluk ez a lépés kimarad majd.`,lostScene:"⚠ törölt jelenet",lostSome:n=>`${n} lépés jelenetét törölték, ez kimarad`,lostAll:"Minden jelenetét törölték, nem játszható le. A ✎ gombbal javíthatod.",lostEdit:n=>`${n} lépés jelenetét törölték. Válassz helyette másikat, vagy vedd ki a lépést.`,lostDrop:"Kiveszem",cueNext:n=>`Következik: ${n}`,cueEnd:"A show vége",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
-playing:(n,i,c,s)=>`▶ ${n} – ${i}/${c}. lépés${s?": "+s:""}`,
-start:"Kezdőcím",channels:"csatorna",chOpen:"Csatornák ▲",chClosed:"Csatornák ▼",overlap:"⚠ A címtartomány átfed egy másik lámpáéval.",
-def:"Alap:",fades:"áttűnik",addCh:"＋ Csatorna",loadType:"Típus cseréje",saveType:"Mentés típusként",none:"– nincs (alapértékek) –",
-staOk:(ip,h)=>`Otthoni WiFi: csatlakozva, IP: ${ip} (vagy http://${h}.local)`,staFail:"Otthoni WiFi: nem csatlakozott",
-confirmDelFx:n=>`Törlöd: ${n}? (A „Beállítások mentése” után a jelenetekben és palettákban elmentett értékei is elvesznek.)`,max32:"Legfeljebb 32 csatorna",channel:"Csatorna",
-pickNew:"Milyen típusú a lámpa?",pickChange:n=>`Új típus ehhez: ${n}`,ownTypes:"Saját típusok",builtin:"Beépített típusok",
-noTypes:"Még nincs. Állítsd be egy lámpa csatornáit, majd nyomd meg a „Mentés típusként” gombot.",typicalNote:"Tipikus csatornasorrendek. Vesd össze a lámpád leírásával, mert gyártónként eltérhet.",
-qxLoad:"Lámpaprofil betöltése (.qxf)",qxHelp:"A QLC+ program lámpafájljai. Több mint ezer van belőlük, a kézikönyv leírja, honnan töltheted le.",qxPick:"Melyik mód van a lámpán beállítva?",qxBad:"Ez nem QLC+ lámpaprofil (.qxf)",qxNote:"Vesd össze a csatornákat a lámpa leírásával, mert a profilokban lehet hiba.",qxMany:"Több mint 32 csatorna: ezt a módot a BeamPad nem tudja kezelni",qxCells:"Több feje vagy szegmense van: a pad és a színgombok az elsőt vezérlik, a többit az Összes csatorna csúszkáival állíthatod.",qxBack:"◀ Vissza",
-typeName:"Típus neve:",typeSaved:"Típus hozzáadva – a „Beállítások mentése” gombbal őrizd meg",confirmOverType:n=>`Már van ilyen típus: ${n}. Felülírod?`,
-confirmDelType:n=>`Törlöd ezt a típust: ${n}? (A már felvett lámpák nem változnak.)`,maxTypes:"Legfeljebb 20 saját típus",
-confirmLoadType:(f,n)=>`Lecseréled a csatornakiosztást? ${f} → ${n}. A régi kiosztással mentett jelenetek hibásak lehetnek.`,
-noAddr:"Nincs elég hosszú szabad DMX címtartomány",tooBig:"Túl sok adat: törölj néhány saját típust",
-builtins:["Mini mozgófejes lámpa","LED PAR, fényerő + RGB","LED PAR, fényerő + RGBW","RGB lámpa","RGBW lámpa","Egyszerű dimmer"],max16:"Legfeljebb 16 lámpa",added:"Hozzáadva – ne felejtsd el menteni",changed:"Módosítva – ne felejtsd el menteni",
-pass8:"A BeamPad WiFi jelszava 8–63 karakter legyen",ssid32:"A WiFi neve legfeljebb 32 karakter lehet (az ékezetes betű kettőnek számít)",
-errFull:"Nincs mentve: betelt az ESP32 tárhelye",errBig:"Nincs mentve: túl sok adat egy listában",changedElse:"Közben egy másik telefon módosított valamit. Betöltöttem a friss adatokat, próbáld újra.",max512:"Összesen legfeljebb 512 csatorna lehet",
-restarting:"Mentve. Az ESP32 újraindul a WiFi miatt…",settingsSaved:"Beállítások elmentve",
-confirmImport:"Felülírod a mostani jeleneteket, show-kat és beállításokat?",restored:"Visszatöltve",badFile:"Hibás fájl",
-confirmRestart:"Újraindítod az ESP32-t?",restartingNow:"Újraindul…",confirmFactory:"MINDEN jelenet, show és beállítás törlődik. Biztos?",
-update:"Program frissítése",updateHelp:"Válaszd ki az ESP32-dhöz való .bin fájlt. A jelenetek, a show-k és a beállítások megmaradnak. Frissítés közben a fény megállhat.",
-pickFw:".bin fájl kiválasztása",notFw:"Ez nem BeamPad frissítés (.bin)",wrongChip:(a,b)=>`Ez a fájl ${a} laphoz való, a tiéd viszont ${b}`,
-noOta:"Ebben a partíciós beállításban nincs hely frissítésnek. Töltsd fel USB-n, Minimal SPIFFS beállítással.",
-confirmUpdate:(a,b)=>`Frissíted? ${a} → ${b}. Amíg nem kész, ne húzd ki az ESP32-t.`,uploading:p=>`Feltöltés… ${p}%`,
-upWait:"Feltöltve. Az ESP32 újraindul… Ha a telefon lecsatlakozott a BeamPad WiFi-ről, csatlakozz újra.",upDone:v=>`Kész, a ${v} verzió fut`,
-upFail:"A frissítés nem sikerült, a régi verzió fut tovább. ",upOld:v=>`A ${v} verzió fut: az új nem indult el, vagy a frissítés nem fejeződött be.`,
-upGone:"Az ESP32 nem válaszol. Nézd meg, hogy a telefon a BeamPad WiFi-n van-e, majd töltsd újra az oldalt.",
-factoryDone:"Gyári állapot, újraindul…",noConn:"Nem érem el az ESP32-t",
-types:{pan:"Pan",panfine:"Pan finom",tilt:"Tilt",tiltfine:"Tilt finom",dimmer:"Fényerő",red:"Piros",green:"Zöld",blue:"Kék",white:"Fehér",amber:"Borostyán",uv:"UV",strobe:"Strobo",speed:"Sebesség",laser:"Lézer",function:"Funkció",color:"Színkerék",gobo:"Gobo",generic:"Egyéb"},
-colorNames:["Piros","Zöld","Kék","Fehér","Sárga","Narancs","Lila","Rózsaszín","Cián","Meleg","Mind","Ki"],
-defCh:["Pan (X)","Tilt (Y)","Mozgás sebesség","Fényerő","Stroboszkóp","Piros","Zöld","Kék","Fehér","Zöld lézer","Fénygyűrű effekt","Fénygyűrű sebesség","Makró / mód"]}};
-let lang=localStorage.lang||((navigator.language||"en").toLowerCase().startsWith("hu")?"hu":"en");
-function t(k,...a){const v=(I18N[lang]||I18N.en)[k]??I18N.en[k];return typeof v==="function"?v(...a):v}
+/* ---------- Translations ---------- */
+// The texts are in lang/*.json; tools/embed.py puts them in here. One more language file can be loaded on the Settings
+// tab, it is stored on the ESP32. {1}, {2}… are filled in by t(); {"one":…,"other":…} is chosen by the number in {1}.
+const LANGS=/*LANGS*/{}/*LANGS*/;
+let langFile=null;   // the loaded file: {h: its checksum on the ESP32, f: the texts}; the phone keeps a copy, so it starts in the right language
+try{langFile=JSON.parse(localStorage.langFile||"null")}catch(e){}
+const isPl=v=>typeof v==="object"&&"one" in v&&"other" in v;
+// Returns x if it can stand in for the English text en, otherwise fb. Texts end up in the page's HTML, so "<" is not allowed.
+function fitText(en,x,fb,miss,key){
+  if(typeof en==="string"||isPl(en)){
+    const all=JSON.stringify(en),good=s=>typeof s==="string"&&!!s.trim()&&!s.includes("<")&&(s.match(/\{\d+\}/g)||[]).every(p=>all.includes(p));
+    if(good(x)||isPl(en)&&x&&typeof x==="object"&&good(x.other)&&Object.values(x).every(good))return x;
+    miss.push(key);return fb;
+  }
+  const sub=k=>fitText(en[k],x&&typeof x==="object"?x[k]:undefined,fb[k],miss,key?key+"."+k:k);
+  return Array.isArray(en)?en.map((_,i)=>sub(i)):Object.fromEntries(Object.keys(en).map(k=>[k,sub(k)]));
+}
+const langNames=()=>({...Object.fromEntries(Object.entries(LANGS).map(([k,v])=>[k,v._language])),...(langFile?{[langFile.f._code]:langFile.f._language}:{})});
+function pickLang(){
+  const c=Object.keys(langNames()),w=navigator.language||"en",has=x=>c.find(k=>k.toLowerCase()===x.toLowerCase());
+  return localStorage.lang&&has(localStorage.lang)||has(w)||has(w.split("-")[0])||c.find(k=>k.split("-")[0]===w.split("-")[0].toLowerCase())||"en";
+}
+let lang=pickLang(),texts=null,textsOf="",missing=[];   // missing: what the loaded file does not translate
+function buildTexts(){
+  texts=LANGS[lang]?fitText(LANGS.en,LANGS[lang],LANGS.en,[],""):LANGS.en;
+  if(langFile&&langFile.f._code===lang)texts=fitText(LANGS.en,langFile.f,texts,[],"");
+  textsOf=lang;
+}
+function t(k,...a){
+  if(textsOf!==lang)buildTexts();
+  let v=texts[k];
+  if(isPl(LANGS.en[k])&&typeof v==="object"){let c="other";try{c=new Intl.PluralRules(lang).select(+a[0])}catch(e){}v=v[c]??v.other}
+  return typeof v==="string"?v.replace(/\{(\d+)\}/g,(m,i)=>a[i-1]??m):v;
+}
 function applyI18n(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=t(e.dataset.i18n));
   document.querySelectorAll("[data-i18n-title]").forEach(e=>e.title=t(e.dataset.i18nTitle));
-  document.querySelectorAll("#langSeg button").forEach(b=>b.classList.toggle("act",b.dataset.l===lang));
+  $("langSel").replaceChildren(...Object.entries(langNames()).map(([k,n])=>new Option(n,k,false,k===lang)));
+  $("langOn").style.display=langFile?"":"none";
+  if(langFile){
+    missing=[];fitText(LANGS.en,langFile.f,LANGS.en,missing,"");
+    $("langMsg").textContent=t("langOn",langFile.f._language)+(missing.length?". "+t("langMiss",missing.length,missing.slice(0,8).join(", ")+(missing.length>8?"…":"")):"");
+  }
 }
 
 /* ---------- Fixture defaults ---------- */
@@ -581,7 +467,7 @@ async function doPost(url,obj){
     const j=await r.json().catch(()=>({ok:false}));
     if(!j.ok){
       if(r.status===409){toast(t("changedElse"));setTimeout(reload)}
-      else toast(j.err==="save failed"?t("errFull"):j.err==="too big"?t("errBig"):t("error")+(j.err||r.status));
+      else toast(j.err==="save failed"?t("errFull"):j.err==="too big"?t("errBig"):t("error",j.err||r.status));
       throw new Error(j.err||r.status);
     }
     if(j.rev!==undefined)info.rev=j.rev;
@@ -601,6 +487,7 @@ async function load(){
   }
   if(!Array.isArray(cfg.types))cfg.types=[];   // own fixture types: [{name, channels}], ignored by the firmware
   if(src!==cfgSrc||!ed){cfgSrc=src;edit()}     // unsaved edits on the Settings tab survive if only something else has changed
+  await loadLang(d.lang||0);
   calcOffs();
   try{sel=JSON.parse(localStorage.dmxSel||"[0]").filter(i=>i<cfg.fixtures.length)}catch(e){sel=[0]}
   if(!sel.length)sel=[0];
@@ -652,7 +539,7 @@ function updStatus(){
   const act=[fx.m.t&&t("moveNames")[fx.m.t-1],fx.c.t&&t("colorFxNames")[fx.c.t-1],mdim!==100&&t("dimAt",mdim),mspd!==100&&t("speedAt",mspd)].filter(Boolean);
   $("fxB").classList.toggle("on",act.length>0);$("fxB").textContent=t("fxOn",act.join(" · "));
   $("playB").classList.toggle("on",!!sh);
-  if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t("playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
+  if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t(sc?"playingScene":"playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
   const cue=!!sh&&(allGo||hasGo(sh));$("cueB").classList.toggle("on",cue);
   if(cue){
     const ok=x=>stepScene(x),i=sh.steps.findIndex((x,k)=>k>step&&ok(x)),n=i>=0?sh.steps[i]:sh.loop?sh.steps.find(ok):null;   // like the firmware: steps without a scene are left out
@@ -683,7 +570,7 @@ function renderLive(){
     (anySel("laser")?`<button class="laser" id="laserB">${t("types").laser}</button>`:"");
   renderPals();
   const f=cfg.fixtures[p];
-  $("sliders").innerHTML=`<p class="mut" style="margin:0">${esc(f.name)}${sel.length>1?t("sameOthers",sel.length-1):""}</p>`+
+  $("sliders").innerHTML=`<p class="mut" style="margin:0">${esc(f.name)}${sel.length>1?" "+t("sameOthers",sel.length-1):""}</p>`+
     f.channels.map((c,i)=>`<div class="sl"><label>${i+1}. ${esc(c.name)} <i>DMX ${f.start+i}</i></label><output id="o${i}"></output><input type="range" min="0" max="255" data-i="${i}" id="s${i}"></div>`).join("");
   updLive();
 }
@@ -914,7 +801,7 @@ const palScenes=id=>scenes.filter(s=>(s.pr||[]).flat().includes(id));
 function renderPalList(){
   const gr=plKind==="group";
   $("plTitle").textContent=t(gr?"grpTitle":plKind==="color"?"palCol":"palPos");$("plHelp").textContent=t(gr?"grpHelp":"palHelp");
-  $("plList").innerHTML=(gr?groups:pals.filter(p=>p.k===plKind)).map(p=>`<div class="li" data-id="${esc(p.id)}"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><div class="mut">${gr?esc(fixNames(p.f)):t("palUsed",palScenes(p.id).length,pads.filter(x=>x.ref===p.id).length)}</div></div>
+  $("plList").innerHTML=(gr?groups:pals.filter(p=>p.k===plKind)).map(p=>`<div class="li" data-id="${esc(p.id)}"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(p.name)}</b><div class="mut">${gr?esc(fixNames(p.f)):t("usedScenes",palScenes(p.id).length)+", "+t("usedPads",pads.filter(x=>x.ref===p.id).length)}</div></div>
     <button class="b s" data-a="up">${t("palUpdate")}</button><button class="b s" data-a="ren">✎</button><button class="b s d" data-a="del">✕</button></div>`).join("");
 }
 function closePals(){$("plSheet").classList.remove("on")}
@@ -1192,7 +1079,7 @@ $("pdSheet").addEventListener("click",e=>{if(e.target===$("pdSheet"))closePad()}
 function showDur(sh){return sh.steps.reduce((a,s)=>a+s.fade+s.hold,0)/1000}
 function renderShows(){
   $("showList").innerHTML=shows.length?shows.map((s,k)=>`<div class="card ${play===s.id?"playing":""}"><div class="row">
-    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${hasGo(s)?t("goSteps"):showDur(s).toFixed(1)+" "+t("sec")}${s.loop?" · "+t("loops"):""}</div>${lostSteps(s)?`<div class="lost">⚠ ${lostSteps(s)===s.steps.length?t("lostAll"):t("lostSome",lostSteps(s))}</div>`:""}</div>
+    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${t("steps",s.steps.length)} · ${hasGo(s)?t("goSteps"):showDur(s).toFixed(1)+" "+t("sec")}${s.loop?" · "+t("loops"):""}</div>${lostSteps(s)?`<div class="lost">⚠ ${lostSteps(s)===s.steps.length?t("lostAll"):t("lostSome",lostSteps(s))}</div>`:""}</div>
     ${play===s.id?`<button class="b p" data-stop="1">■</button>`:lostSteps(s)===s.steps.length?"":(s.steps.length>1&&!s.steps.every(x=>x.go)?`<button class="b go" data-gop="${k}" title="${esc(t("goTip"))}">GO</button>`:"")+`<button class="b p" data-play="${k}">▶</button>`}
     <button class="b" data-ed="${k}">✎</button></div></div>`).join(""):`<p class="mut">${t("noShows")}</p>`;
   $("shHelp").style.display=shows.length?"":"none";
@@ -1260,7 +1147,7 @@ function renderSettings(){
   $("fxList").innerHTML=ed.fixtures.map((f,k)=>`<div class="fxc" data-x="${k}">
     <div style="display:grid;grid-template-columns:1fr 84px;gap:8px"><label class="f" style="margin:0"><span class="mut">${t("name")}</span><input type="text" data-g="name" value="${esc(f.name)}"></label>
       <label class="f" style="margin:0"><span class="mut">${t("start")}</span><input type="number" data-g="start" min="1" max="512" value="${f.start}"></label></div>
-    <div class="row mut" style="margin-top:6px"><span class="grow">DMX ${f.start}–${fxEnd(f)} · ${f.channels.length} ${t("channels")}</span>
+    <div class="row mut" style="margin-top:6px"><span class="grow">DMX ${f.start}–${fxEnd(f)} · ${t("channels",f.channels.length)}</span>
       <button class="b s" data-ed="${k}">${openFx===k?t("chOpen"):t("chClosed")}</button>${ed.fixtures.length>1?`<button class="b s d" data-delf="${k}">✕</button>`:""}</div>
     ${["pan","tilt"].every(x=>f.channels.some(c=>c.type===x))?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label class="f" style="margin:0"><span class="mut">${t("panDeg")}</span><input type="number" data-g="panDeg" min="90" max="720" value="${f.panDeg||450}"></label>
       <label class="f" style="margin:0"><span class="mut">${t("tiltDeg")}</span><input type="number" data-g="tiltDeg" min="90" max="360" value="${f.tiltDeg||180}"></label></div>`:""}
@@ -1276,7 +1163,40 @@ function renderSettings(){
   $("ipInfo").textContent=info.sta?t("staOk",info.ip,cfg.host):(cfg.staSsid?t("staFail"):"");
   $("fwInfo").textContent=`Firmware: ${info.fw||"?"}`;renderStat();
 }
-$("langSeg").addEventListener("click",e=>{const l=e.target.dataset.l;if(!l)return;lang=l;localStorage.lang=l;applyI18n();if(cfg)renderAll()});
+/* Language */
+function setLang(l){if(l)localStorage.lang=l;lang=pickLang();textsOf="";applyI18n();if(cfg)renderAll()}
+function setLangFile(x){langFile=x;try{if(x)localStorage.langFile=JSON.stringify(x);else delete localStorage.langFile}catch(e){}}
+$("langSel").onchange=e=>setLang(e.target.value);
+$("langGet").onclick=()=>{
+  if(textsOf!==lang)buildTexts();
+  const blob=new Blob([JSON.stringify({...texts,_code:lang,_language:langNames()[lang]},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`beampad-lang-${lang}.json`;a.click();
+};
+$("langLoad").onclick=()=>$("langF").click();
+$("langF").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch(x){return alert(t("langBad",x.message))}
+  if(!d||typeof d._code!=="string"||!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(d._code))return alert(t("langBad",t("langCode")));
+  if(typeof d._language!=="string"||!d._language.trim())return alert(t("langBad",t("langName")));
+  d=Object.fromEntries(Object.keys(LANGS.en).filter(k=>k in d).map(k=>[k,d[k]]));   // only what BeamPad uses
+  d._language=d._language.trim().slice(0,40);
+  try{const j=await post("/api/lang",d);setLangFile({h:j.lang,f:d});info.lang=j.lang}catch(x){return}   // post() has shown the error
+  setLang(d._code);toast(t("langSaved",d._language));
+};
+$("langDel").onclick=async()=>{
+  if(!confirm(t("confirmDelLang",langFile.f._language)))return;
+  try{await post("/api/lang",{})}catch(x){return}
+  setLangFile(null);info.lang=0;setLang();
+};
+// Fetches the language file from the ESP32 if the phone's copy is not the same (h = its checksum, 0 = there is none)
+async function loadLang(h){
+  if(h===(langFile?langFile.h:0))return;
+  try{
+    const f=h?await (await fetch("/api/lang",{cache:"no-store",signal:later(20000)})).json():null;
+    if(f&&typeof f._code!=="string")return;
+    setLangFile(f&&{h,f});lang=pickLang();textsOf="";applyI18n();
+  }catch(e){}
+}
 $("fxList").addEventListener("change",e=>{
   const x=e.target.closest(".fxc");if(!x)return;const f=ed.fixtures[x.dataset.x];
   const g=e.target.dataset.g;
@@ -1326,7 +1246,7 @@ function closeTypes(){$("tySheet").classList.remove("on")}
 function renderTypes(){
   const own=ed.types.length,T=t("types");
   tyShown=[...ed.types,...builtinTypes()];
-  const row=(y,k)=>`<div class="li"><button class="ty" data-pick="${k}"><b>${esc(y.name)}</b><span class="mut">${y.channels.length} ${t("channels")}: ${y.channels.map(c=>esc(c.type==="generic"?c.name:T[c.type]||c.name)).join(", ")}</span></button>${k<own?`<button class="b s" data-ren="${k}">✎</button><button class="b s d" data-dely="${k}">✕</button>`:""}</div>`;
+  const row=(y,k)=>`<div class="li"><button class="ty" data-pick="${k}"><b>${esc(y.name)}</b><span class="mut">${t("channels",y.channels.length)}: ${y.channels.map(c=>esc(c.type==="generic"?c.name:T[c.type]||c.name)).join(", ")}</span></button>${k<own?`<button class="b s" data-ren="${k}">✎</button><button class="b s d" data-dely="${k}">✕</button>`:""}</div>`;
   $("tyTitle").textContent=tyFor<0?t("pickNew"):t("pickChange",ed.fixtures[tyFor].name);
   $("tyList").innerHTML=`<h3>${t("ownTypes")}</h3>${own?tyShown.slice(0,own).map(row).join(""):`<p class="mut">${t("noTypes")}</p>`}
     <h3>${t("builtin")}</h3><p class="mut" style="margin:4px 0 0">${t("typicalNote")}</p>${tyShown.slice(own).map((y,k)=>row(y,k+own)).join("")}`;
@@ -1416,7 +1336,7 @@ function qxShow(q){
   const T=t("types");
   $("qxModes").innerHTML=`<h3>${esc(q.title)}</h3><p style="margin:6px 0 0"><b>${t("qxPick")}</b></p><p class="mut" style="margin:4px 0 0">${t("qxNote")}</p>`+q.modes.map((m,k)=>{
     const big=m.channels.length>32;
-    return `<div class="li"><button class="ty" data-qx="${k}" ${big?"disabled":""}><b>${esc(m.mode||q.title)} · ${m.channels.length} ${t("channels")}</b><span class="mut">${big?t("qxMany"):m.channels.map((c,i)=>`${i+1} ${esc(c.name)}`+(c.type==="generic"||T[c.type].toLowerCase()===c.name.toLowerCase()?"":` (${T[c.type]})`)).join(", ")+(m.cells?`<br>⚠ ${t("qxCells")}`:"")}</span></button></div>`}).join("")+`<button class="b s" id="qxBk" style="margin-top:12px">${t("qxBack")}</button>`;
+    return `<div class="li"><button class="ty" data-qx="${k}" ${big?"disabled":""}><b>${esc(m.mode||q.title)} · ${t("channels",m.channels.length)}</b><span class="mut">${big?t("qxMany"):m.channels.map((c,i)=>`${i+1} ${esc(c.name)}`+(c.type==="generic"||T[c.type].toLowerCase()===c.name.toLowerCase()?"":` (${T[c.type]})`)).join(", ")+(m.cells?`<br>⚠ ${t("qxCells")}`:"")}</span></button></div>`}).join("")+`<button class="b s" id="qxBk" style="margin-top:12px">${t("qxBack")}</button>`;
   $("tySheet").firstElementChild.scrollTop=0;
 }
 $("qxB").onclick=()=>$("qxF").click();
@@ -1497,7 +1417,7 @@ $("upF").onchange=async e=>{
   const say=s=>$("upMsg").textContent=s;
   $("upP").style.display="";$("upB").disabled=true;$("upBar").value=0;say(t("uploading",0));
   try{await sendFw(buf,p=>{$("upBar").value=p;say(t("uploading",Math.round(p*100)))})}
-  catch(x){say(t("upFail")+x.message);$("upB").disabled=false;return}
+  catch(x){say(t("upFail",x.message));$("upB").disabled=false;return}
   say(t("upWait"));
   let seen=null;
   for(const end=Date.now()+60000;Date.now()<end;){
@@ -1533,7 +1453,7 @@ function renderStat(){
   $("stBox").innerHTML=`<div class="sts">
       ${has?`<div class="${["ok","warm","hot"][lv]}"><b>${s.temp} °C</b><span>${t("stTemp")}: ${t("stTempN")[lv]}</span></div>`:""}
       <div><b>${s.sta?dbm(s.sta.rssi):"–"}</b><span>${t("stSig")}</span></div>
-      <div><b>${t("stUp",Math.floor(m/1440),Math.floor(m/60)%24,m%60)}</b><span>${t("stLoad")}</span></div></div>
+      <div><b>${m>=1440?t("stUpD",Math.floor(m/1440),Math.floor(m/60)%24):m>=60?t("stUpH",Math.floor(m/60),m%60):t("stUpM",m)}</b><span>${t("stLoad")}</span></div></div>
     ${has&&lv===2?`<div class="warn">${t("stHot")}</div>`:""}${s.reset==="brownout"?`<div class="warn">${t("stBrown")}</div>`:""}
     ${has?li(t("stMax"),`${s.tempMax} °C`):""}
     ${li(t("stSta"),s.sta?`${s.sta.ssid} · ${s.sta.ip} · ${sigText(s.sta.rssi)}`:t("stNo"))}

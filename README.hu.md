@@ -27,7 +27,7 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - az ESP32 állapota a Beállításokban: chip hőmérséklete, WiFi jelerősség, csatlakozott telefonok, memória, működési idő
 - biztonsági mentés letöltése és visszatöltése (.json)
 - több telefon egyszerre: amit az egyiken elmentesz, megjelenik a többin is
-- kétnyelvű felület (magyar / angol), a telefon nyelvéhez igazodik, a Beállításokban váltható
+- magyar és angol felület, a telefon nyelvéhez igazodik, a Beállításokban váltható. **Más nyelv nyelvi fájllal adható hozzá**, a kód módosítása nélkül ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
 
 **Alapértelmezett lámpa:** 13 csatornás „super mini moving head” (gyári leírás szerint):
 1 Pan · 2 Tilt · 3 Mozgás sebesség · 4 Fényerő · 5 Strobo · 6 Piros · 7 Zöld · 8 Kék · 9 Fehér · 10 Lézer · 11 Fénygyűrű effekt · 12 Fénygyűrű sebesség · 13 Makró/mód.
@@ -236,7 +236,9 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 
 - `beampad/main.cpp`: a firmware
 - `docs/`: kézikönyv magyarul és angolul, PDF-ben is
-- `beampad/index_html.h`: a web felület, a `web/index.html`-ből generálva
-- `web/index.html`: a web felület forrása (magyar és angol nyelvű, a Beállításokban váltható). Ha módosítod, futtasd a `python3 tools/embed.py` parancsot, ami frissíti az `index_html.h`-t.
+- `beampad/index_html.h`: a web felület, a `web/index.html`-ből és a `lang` mappából generálva
+- `web/index.html`: a web felület forrása
+- `lang/`: a web felület szövegei, nyelvenként egy fájl ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
+- `tools/embed.py`: a felületet és a nyelveket az `index_html.h`-ba teszi. Ha bármelyiket módosítod, futtasd a `python3 tools/embed.py` parancsot. A hiányzó vagy hibás szövegeket is kiírja.
 - `wiring.hu.svg`: bekötési rajz (angolul: `wiring.svg`)
 - `platformio.ini`: PlatformIO alternatíva
