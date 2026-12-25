@@ -2,7 +2,7 @@
 
 🇭🇺 Magyarul: [manual.hu.md](manual.hu.md)
 
-Version: 1.15.0. Wiring and installation are in the [README](../README.md).
+Version: 1.16.0. Wiring and installation are in the [README](../README.md).
 
 **Contents**
 
@@ -66,7 +66,7 @@ The *Pads* tab holds big buttons for live use. Tap **New pad** and choose what i
 The *Effects* tab has everything that runs by itself.
 
 - *Movement* moves the head around the spot set on the Live tab's pad, so dragging the pad moves the whole shape. Speed is set in beats per round. The circle and the figure 8 are smoothest when the pad is centered and the lamp points straight up (or down). The circle then goes around once and comes back the same way, because the pan range is limited. For correct shapes, enter the fixture's pan and tilt range in *Settings → Fixtures* (450° and 180° for the default fixture).
-- *Random* moves the head to a new random spot around the point on the pad every time the set number of beats has passed, then rests there until the next one. *Size* sets how far it may go. With several fixtures, each one goes its own way.
+- *Random* moves the head to a new random spot around the point on the pad every time the set number of beats has passed, then rests there until the next one. Its speed is set under *beats until the next spot*: 32 is the slowest, 2 the fastest. *Tempo* and *Master speed* change it too. For a pad, set it in the pad's editor. *Size* sets how far it may go. With several fixtures, each one goes its own way.
 - *Color effects*: *Rainbow* cycles through the hues. *Chase* runs the light along several fixtures; on a single RGB fixture it steps through six colors. *Pulse* fades in and out and is brightest on the beat. They leave the laser alone. Picking a color button ends the rainbow.
 - *Tempo*: tap the button at least 4 times to the music (40–240 BPM). The last tempo is remembered after power-off.
 - *Master dimmer* scales the light of all fixtures (the laser too), *Master speed* scales effects, fades and shows (10–200%). Both return to 100% after power-off, unless *On startup* is set to *Last state*.
@@ -109,7 +109,7 @@ A scene is a complete look: position, color and brightness of every fixture, and
 
 ## 9. Shows and the GO button
 
-<img src="img/en-show-editor.jpg" width="250" alt="Shows and the GO button"> <img src="img/en-go.jpg" width="250" alt="Shows and the GO button">
+<img src="img/en-shows.jpg" width="250" alt="Shows and the GO button"> <img src="img/en-go.jpg" width="250" alt="Shows and the GO button"> <img src="img/en-show-editor.jpg" width="250" alt="Shows and the GO button">
 
 A show plays scenes one after another. It runs without a phone, too.
 
@@ -117,15 +117,21 @@ A show plays scenes one after another. It runs without a phone, too.
 2. Pick a scene for every step. *Fade* is how many seconds it takes to blend in, *Hold* is how long it stays afterwards.
 3. Save, then ▶.
 
-**Stepping by hand** (for a play, for example): a step with **Waits for GO** ticked stays until you press GO. *Every step waits for the GO button* sets all of them at once. You can mix the two kinds of steps.
+**Stepping by hand** (for a play, for example): in the *Shows* list tap the green **GO** button next to the show instead of ▶. Every scene then stays until you move on.
 
-While the show runs, a big **GO** button and a **Back** button appear on every tab:
+If only some of the steps should wait for you, set that in the show's editor (✎): a step with **Waits for GO** ticked stays until you press GO. *Every step waits for the GO button* sets all of them at once. You can mix the two kinds of steps.
+
+While a stepped show runs, a big **GO** button and a **Back** button appear at the top of every tab:
 
 - Under GO you can see which scene comes next.
 - The button is green while the show waits for you. It is gray while a timed step runs; GO then jumps ahead early.
 - An accidental double tap counts as one (within 0.3 seconds).
 - GO after the last step ends the show and the light stays as it is. A looping show starts over.
 - If you change something on the *Live* tab or start a scene meanwhile, the show stops, and starts from the beginning next time.
+
+<img src="img/en-show-fix.jpg" width="250" alt="Shows and the GO button">
+
+**If you deleted a scene:** ⚠ in the list shows which show misses it. These steps are left out while playing. Under ✎ a yellow frame marks the missing step: pick another scene for it, or tap **Remove** to take all of them out, then *Save*. A show whose scenes are all gone cannot be started. Before deleting a scene, BeamPad tells you which shows use it.
 
 ## 10. What happens on power-up
 

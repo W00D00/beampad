@@ -45,7 +45,7 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.15.0"
+#define FW_VERSION "1.16.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
@@ -143,6 +143,7 @@ bool mvNeg[MAXFIX];            // the center is on the negative side of the tilt
 int playIdx = -1;              // running show (-1 = none)
 int stepIdx = 0;
 bool inHold = false;
+bool allGo = false;            // started with its GO button: every step waits, whatever the show says
 bool laserLock = false;        // after a restart with the last state: no laser until someone uses the controls
 uint32_t phaseStart = 0;
 
@@ -570,30 +571,43 @@ void beginStep() {
   stateDirty = true;
 }
 
-void playShow(int idx, int step = 0) {
-  if (idx < 0 || idx >= (int)shows.size() || shows[idx].steps.empty()) return;
+// Steps whose scene was deleted are left out
+bool stepOk(const Show &sh, int i) { return findScene(sh.steps[i].sceneId) >= 0; }
+
+void playShow(int idx, int step = 0, bool go = false) {
+  if (idx < 0 || idx >= (int)shows.size()) return;
+  const Show &sh = shows[idx];
+  int n = sh.steps.size(), i = step >= 0 && step < n ? step : 0, tries = 0;
+  while (tries < n && !stepOk(sh, i)) { i = (i + 1) % n; tries++; }
+  if (tries >= n) return;                 // nothing in it that could be played: leave the light as it is
   playIdx = idx;
-  stepIdx = step >= 0 && step < (int)shows[idx].steps.size() ? step : 0;
+  stepIdx = i;
+  allGo = go;
   curScene = "";
   beginStep();
 }
 
 void nextStep() {
   Show &sh = shows[playIdx];
-  if (++stepIdx >= (int)sh.steps.size()) {
-    if (!sh.loop) { stopShow(); stateDirty = true; return; }
-    stepIdx = 0;
+  int n = sh.steps.size(), i = stepIdx;
+  for (int tries = 0; tries < n; tries++) {
+    if (++i >= n) { if (!sh.loop) break; i = 0; }
+    if (stepOk(sh, i)) { stepIdx = i; beginStep(); return; }
   }
-  beginStep();
+  stopShow();
+  stateDirty = true;
 }
 
 // GO and Back buttons. A second press within 0.3 s is taken for an accidental double tap.
 void cueStep(bool back) {
   static uint32_t last = 0;
-  if (playIdx < 0 || (last && millis() - last < 300) || (back && !stepIdx)) return;
+  if (playIdx < 0 || (last && millis() - last < 300)) return;
+  int i = stepIdx - 1;
+  while (back && i >= 0 && !stepOk(shows[playIdx], i)) i--;
+  if (back && i < 0) return;
   last = millis();
   if (!back) return nextStep();
-  stepIdx--;
+  stepIdx = i;
   beginStep();
 }
 
@@ -631,7 +645,7 @@ void engineTick() {
   if (playIdx >= 0) {
     Step &st = shows[playIdx].steps[stepIdx];
     if (!inHold && now - phaseStart >= st.fade) { inHold = true; phaseStart = now; }
-    else if (inHold && !st.go && now - phaseStart >= st.hold) nextStep();
+    else if (inHold && !st.go && !allGo && now - phaseStart >= st.hold) nextStep();
   }
 }
 
@@ -1032,7 +1046,7 @@ String stateJson() {
   JsonArray v = d["v"].to<JsonArray>();
   lock();
   for (size_t i = 0; i < cfg.total; i++) v.add(val[i]);
-  if (playIdx >= 0) { d["play"] = shows[playIdx].id; d["step"] = stepIdx; }
+  if (playIdx >= 0) { d["play"] = shows[playIdx].id; d["step"] = stepIdx; d["go"] = allGo; }
   else d["play"] = nullptr;
   d["bo"] = blackout;
   writeFx(d["fx"].to<JsonObject>(), fxBase);
@@ -1054,8 +1068,8 @@ String stateJson() {
 // ---------------------------------------------------------------- Last state, to go on with after a power cut
 String lastJson() {                       // call with mtx held
   JsonDocument d;
-  bool timed = playIdx >= 0 && !hasGo(shows[playIdx]);   // changes by itself all the time: only keep which show it is, to spare the flash
-  if (playIdx >= 0) { d["play"] = shows[playIdx].id; if (!timed) d["step"] = stepIdx; }
+  bool timed = playIdx >= 0 && !allGo && !hasGo(shows[playIdx]);   // changes by itself all the time: only keep which show it is, to spare the flash
+  if (playIdx >= 0) { d["play"] = shows[playIdx].id; if (!timed) { d["step"] = stepIdx; d["go"] = allGo; } }
   else {
     JsonArray v = d["v"].to<JsonArray>();
     for (size_t i = 0; i < cfg.total; i++) v.add(fading ? fadeTo[i] : val[i]);
@@ -1081,7 +1095,7 @@ void restoreLast() {
   blackout = d["bo"] | false;
   JsonArrayConst v = d["v"], pr = d["pr"];
   if (d["play"].is<const char *>()) {
-    playShow(findShow(d["play"] | ""), d["step"] | 0);
+    playShow(findShow(d["play"] | ""), d["step"] | 0, d["go"] | false);
     if (playIdx < 0) return;                // the show is gone
     if (fading) startFade(fadeTo, 0);
   } else if (v.size() == cfg.total) {       // else the fixtures were changed: the values would go to the wrong channels
@@ -1153,8 +1167,8 @@ void handleWsMessage(AsyncWebSocketClient *client, const char *data, size_t len)
   } else if (c == "scene") {                // {"c":"scene","id":"...","fade":1000}
     int si = findScene(d["id"] | "");
     if (si >= 0) { stopShow(); startScene(si, fadeOf(d["fade"])); curScene = scenes[si].id; }
-  } else if (c == "play") {
-    playShow(findShow(d["id"] | ""));
+  } else if (c == "play") {                 // {"c":"play","id":"...","go":true} – go: every step waits for the GO button
+    playShow(findShow(d["id"] | ""), 0, d["go"] | false);
   } else if (c == "go" || c == "back") {    // steps the running show
     cueStep(c == "back");
   } else if (c == "pal") {                  // {"c":"pal","id":"...","f":fixture mask (0 = all),"fade":0}

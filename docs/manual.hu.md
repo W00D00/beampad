@@ -2,7 +2,7 @@
 
 🇬🇧 English: [manual.md](manual.md)
 
-Verzió: 1.15.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
+Verzió: 1.16.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
 
 **Tartalom**
 
@@ -66,7 +66,7 @@ A *Gombok* fülön nagy gombok vannak, zene közbeni használatra. Nyomd meg az 
 Az *Effektek* fülön van minden, ami magától mozog vagy változik.
 
 - A *Mozgás* az Élő fül padján beállított pont körül mozgatja a fejet, így a pad húzásával az egész alakzat arrébb megy. A sebességet az adja meg, hány ütés egy kör. A kör és a nyolcas akkor a legsimább, ha a pad középen áll, és a lámpa egyenesen felfelé (vagy lefelé) néz. Ilyenkor a kör egyszer körbemegy, majd ugyanúgy visszafelé, mert a pan nem tud a végtelenségig forogni. A pontos alakzatokhoz add meg a lámpa pan és tilt tartományát a *Beállítások → Lámpák* résznél (az alap lámpánál 450° és 180°).
-- A *Véletlen* a beállított ütésszámonként új, véletlen helyre viszi a fejet a pad pontja körül, majd ott megáll a következőig. A *Méret* adja meg, milyen messzire mehet. Több lámpánál mindegyik a saját útját járja.
+- A *Véletlen* a beállított ütésszámonként új, véletlen helyre viszi a fejet a pad pontja körül, majd ott megáll a következőig. A sebességét a *Sebesség: ennyi ütésenként új hely* sor adja meg: a 32 a leglassabb, a 2 a leggyorsabb. A *Tempó* és a *Fő sebesség* is hat rá. Gyorsgombnál a gomb szerkesztőjében állíthatod. A *Méret* adja meg, milyen messzire mehet. Több lámpánál mindegyik a saját útját járja.
 - *Színeffektek*: a *Szivárvány* végigmegy a színeken. A *Futófény* több lámpánál lámpáról lámpára fut, egyetlen RGB lámpánál hat színen lépked végig. A *Pulzálás* elhalványul és felerősödik, az ütésre a legfényesebb. A lézerhez egyik sem nyúl. Egy színgomb megnyomása leállítja a szivárványt.
 - *Tempó*: koppints a gombra legalább 4-szer a zenére (40–240 BPM). Az utolsó tempót kikapcsolás után is megjegyzi.
 - A *Fő fényerő* az összes lámpa fényét szabályozza (a lézert is), a *Fő sebesség* az effektekét, az áttűnésekét és a show-két (10–200%). Kikapcsolás után mindkettő visszaáll 100%-ra, kivéve, ha az *Utolsó állapot* van beállítva induláskor.
@@ -109,7 +109,7 @@ A jelenet egy teljes beállítás: minden lámpa helyzete, színe, fényereje é
 
 ## 9. Show-k és a GO gomb
 
-<img src="img/hu-show-editor.jpg" width="250" alt="Show-k és a GO gomb"> <img src="img/hu-go.jpg" width="250" alt="Show-k és a GO gomb">
+<img src="img/hu-shows.jpg" width="250" alt="Show-k és a GO gomb"> <img src="img/hu-go.jpg" width="250" alt="Show-k és a GO gomb"> <img src="img/hu-show-editor.jpg" width="250" alt="Show-k és a GO gomb">
 
 A show egymás után játssza le a jeleneteket. Telefon nélkül is fut.
 
@@ -117,15 +117,21 @@ A show egymás után játssza le a jeleneteket. Telefon nélkül is fut.
 2. Lépésenként válassz jelenetet. Az *Áttűnés* azt adja meg, hány másodperc alatt úszik át, a *Kitartás* azt, hogy utána meddig marad úgy.
 3. Mentés, majd ▶.
 
-**Léptetés gombbal** (például színdarabhoz): a **GO gombra vár** pipával a lépés addig marad, amíg meg nem nyomod a GO-t. A *Minden lépés a GO gombra várjon* egyszerre állítja be az összeset. A kétféle lépést keverheted is.
+**Léptetés gombbal** (például színdarabhoz): a *Show-k* listában nyomd meg a show melletti zöld **GO** gombot a ▶ helyett. Ilyenkor minden jelenet addig marad, amíg te tovább nem lépsz.
 
-A show futásakor minden fülön megjelenik a nagy **GO** gomb és a **Vissza**:
+Ha azt szeretnéd, hogy csak egyes lépések várjanak rád, a show szerkesztőjében (✎) állítsd be: a **GO gombra vár** pipával a lépés addig marad, amíg meg nem nyomod a GO-t. A *Minden lépés a GO gombra várjon* egyszerre állítja be az összeset. A kétféle lépést keverheted is.
+
+A léptetős show futásakor minden fülön, felül megjelenik a nagy **GO** gomb és a **Vissza**:
 
 - A GO alatt látod, melyik jelenet következik.
 - A gomb zöld, ha a show rád vár. Szürke, ha a lépés időre megy; ilyenkor a GO előbb továbbugrik.
 - A véletlen dupla koppintás csak egynek számít (0,3 másodpercen belül).
 - Az utolsó lépés utáni GO befejezi a show-t, a fény úgy marad. Ismétlődő show elölről kezdődik.
 - Ha közben az *Élő* fülön átállítasz valamit, vagy jelenetet indítasz, a show leáll, és legközelebb az elejéről indul.
+
+<img src="img/hu-show-fix.jpg" width="250" alt="Show-k és a GO gomb">
+
+**Ha egy jelenetet töröltél:** a listában ⚠ jelzi, melyik show-ból hiányzik. Lejátszáskor ezek a lépések kimaradnak. A ✎ alatt sárga keret mutatja a hiányzó lépést: válassz helyette másik jelenetet, vagy a **Kiveszem** gombbal vedd ki az összeset, majd *Mentés*. Ha egy show minden jelenete hiányzik, nem indítható el. Jelenet törlése előtt a BeamPad kiírja, melyik show-k használják.
 
 ## 10. Mi történjen bekapcsoláskor
 

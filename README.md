@@ -17,7 +17,8 @@ BeamPad turns an ESP32 and a cheap RS485 module into a DMX512 controller. The ES
 - Movement effects (circle, figure 8, wave, sweep, random) and color effects (rainbow, chase, pulse) with adjustable size and speed; they can be saved in scenes
 - Master dimmer and master speed for everything at once
 - Tap tempo: tap to the music and the effects follow the beat
-- **Stepped scene list**: show steps run by time, or wait for a big GO button (for a play, for example)
+- **Stepped scene list**: show steps run by time, or wait for a big GO button (for a play, for example); any show can also be started stepped
+- Shows that use a deleted scene are marked and easy to fix
 - On power-up: a chosen show, or the **last state**, after a power cut too
 - Laser button among the colors, shown for fixtures with a channel of type “Laser”: tap for on, tap again for off. It is independent of the colors, but “Off” and Blackout also turn the laser off. Never look into the beam.
 - Blackout (turns the light off without moving the head) and Stop buttons

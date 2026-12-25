@@ -139,6 +139,10 @@ input[type=color]{flex:1;height:40px;min-width:0;padding:3px;background:var(--ca
 #stBox.old{opacity:.45}
 .warn{color:#ffb84d;font-size:13px}
 input:disabled{opacity:.4}
+.lost{color:#ffd54a;font-size:13px;margin-top:4px}.lostb{background:#3b2f00;color:#ffd54a;border-radius:10px;padding:10px 12px;margin:10px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.steps .st.bad{outline:2px solid #ffd54a}
+button.b.go{background:#1f9d4d;color:#fff}
+.sf{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px}
 .cue{display:none;gap:8px;margin:10px 0}.cue.on{display:flex}
 .cue button{border:0;border-radius:14px;min-height:76px;color:#fff;font:inherit;font-weight:700;background:var(--card2);touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .cue button:disabled{opacity:.4}
@@ -231,6 +235,7 @@ input:disabled{opacity:.4}
       <input type="range" min="5" max="100" id="mvS">
       <div class="sub"><span id="mvBL"></span><b id="mvT"></b></div>
       <div class="seg" id="mvBeats"></div>
+      <div class="sf"><span data-i18n="slow"></span><span data-i18n="fast"></span></div>
       <label class="row" id="mvSpL" style="margin-top:12px"><input type="checkbox" id="mvSp"> <span data-i18n="spread"></span></label>
       <p class="mut" style="margin:10px 0 0" data-i18n="mvHelp"></p>
     </div>
@@ -239,6 +244,7 @@ input:disabled{opacity:.4}
       <div class="fxb c3" id="cxBtns"></div>
       <div class="sub"><span id="cxL"></span><b id="cxT"></b></div>
       <div class="seg" id="cxBeats"></div>
+      <div class="sf"><span data-i18n="slow"></span><span data-i18n="fast"></span></div>
     </div>
   </section>
 
@@ -255,12 +261,14 @@ input:disabled{opacity:.4}
   <!-- SHOWS -->
   <section id="t-shows">
     <div id="showList"></div>
+    <p class="mut" id="shHelp" data-i18n="shHelp"></p>
     <button class="b p" id="newShow" style="width:100%;margin-top:6px" data-i18n="newShow"></button>
     <div class="card" id="showEd" style="display:none">
       <h2 data-i18n="editShow"></h2>
       <div class="f"><span data-i18n="name"></span><input type="text" id="seName"></div>
       <label class="row f"><input type="checkbox" id="seLoop"> <span data-i18n="loop"></span></label>
       <label class="row f"><input type="checkbox" id="seGo"> <span data-i18n="goAll"></span></label>
+      <div id="seLost" class="lostb" style="display:none"><span id="seLostT"></span><button class="b s" id="seLostB" data-i18n="lostDrop"></button></div>
       <div class="steps" id="seSteps"></div>
       <div class="row"><button class="b" id="seAdd" data-i18n="addStep"></button></div>
       <p class="mut" data-i18n="stepHelp"></p>
@@ -352,7 +360,7 @@ input:disabled{opacity:.4}
   <div class="f" id="pdModeF"><span data-i18n="padMode"></span><div class="seg" id="pdMode"></div><p class="mut" id="pdModeH" style="margin:6px 0 0"></p></div>
   <div class="f" id="pdFadeF"><span data-i18n="fadeTime"></span><div class="seg" id="pdFade"></div></div>
   <div class="f" id="pdSizeF"><div class="sub"><span data-i18n="size"></span><b id="pdSizeO"></b></div><input type="range" min="5" max="100" id="pdSize"></div>
-  <div class="f" id="pdBeatsF"><span id="pdBeatsL"></span><div class="seg" id="pdBeats"></div></div>
+  <div class="f" id="pdBeatsF"><span id="pdBeatsL"></span><div class="seg" id="pdBeats"></div><div class="sf"><span data-i18n="slow"></span><span data-i18n="fast"></span></div></div>
   <div class="f" id="pdFixF"><span data-i18n="fixtures"></span><div class="chips" id="pdFix"></div></div>
   <label class="row f" id="pdSpF"><input type="checkbox" id="pdSp"> <span data-i18n="spread"></span></label>
   <div class="row"><button class="b p grow" id="pdSave" data-i18n="save"></button><button class="b" id="pdL">←</button><button class="b" id="pdR">→</button><button class="b d" id="pdDel" data-i18n="del"></button></div>
@@ -386,10 +394,10 @@ stResetN:{power:"powered on",software:"restart or update",crash:"program error",
 stUp:(d,h,m)=>d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m} min`,restart:"Restart",factory:"Factory reset",
 tabFx:"Effects",master:"Master",masterDim:"Master dimmer",masterSpeed:"Master speed",masterHelp:"They act on everything at once: all fixtures, and the speed of effects, fades and shows.",
 tempo:"Tempo",tapHere:"Tap to the beat",tapHelp:"Tap at least 4 times to the music. The effects follow this tempo.",
-moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep","Random"],size:"Size",mvBeats:"Beats per round",mvBeatsR:"New spot after this many beats",spread:"Fixtures one after another",
+moves:"Movement",moveNames:["Circle","Figure 8","Wave","Sweep","Random"],size:"Size",mvBeats:"Speed: beats per round",mvBeatsR:"Speed: beats until the next spot",slow:"slow",fast:"fast",spread:"Fixtures one after another",
 panDeg:"Pan range (°)",tiltDeg:"Tilt range (°)",
 mvHelp:"The middle of the movement is the spot set on the Live tab's pad. The circle and the figure 8 are smoothest with the pad centered. Tap the active button again to stop.",
-colorFx:"Color effects",colorFxNames:["Rainbow","Chase","Pulse"],cxBeats:["Beats per round","Beats per step","Beats per pulse"],
+colorFx:"Color effects",colorFxNames:["Rainbow","Chase","Pulse"],cxBeats:["Speed: beats per round","Speed: beats per step","Speed: beats per pulse"],
 fxOn:n=>`✦ ${n}`,dimAt:n=>`dimmer ${n}%`,speedAt:n=>`speed ${n}%`,
 tabPads:"Pads",noPads:"No pads yet. A pad is a big button for a scene, a show, an effect or a palette. Tap “New pad” to make the first one.",
 padAdd:"＋ New pad",padEdit:"✎ Edit",padDone:"✓ Done",padEdHelp:"Tap a pad to change, move or delete it.",padNew:"New pad",padChange:"Edit pad",padDoes:"What it starts",color:"Color",padMode:"How it works",
@@ -410,7 +418,7 @@ sceneMenu:n=>`“${n}”\n1 = rename\n2 = overwrite with current settings\n3 = m
 newName:"New name:",confirmDel:n=>`Delete ${n}?`,
 steps:"steps",loops:"loops",noShows:"No shows yet. Save a few scenes first, then chain them here.",
 needScene:"Save at least one scene first",confirmDelShow:"Delete this show?",
-stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",goStep:"Waits for GO",goAll:"Every step waits for the GO button",goSteps:"with GO button",cueBack:"◀ Back",cueNext:n=>`Next: ${n}`,cueEnd:"End of the show",needStep:"Add at least one step",showSaved:"Show saved",
+stepScene:k=>`Scene ${k}`,fade:"Fade",hold:"Hold",goStep:"Waits for GO",goAll:"Every step waits for the GO button",goSteps:"with GO button",cueBack:"◀ Back",goTip:"Step through it by hand",shHelp:"▶ plays the show by itself. With GO you step through it: every scene stays until you press the big GO button that appears at the top.",sceneUsed:s=>`These shows use it: ${s}. They will leave out this step.`,lostScene:"⚠ deleted scene",lostSome:n=>n===1?"The scene of 1 step was deleted, it is left out":`The scenes of ${n} steps were deleted, they are left out`,lostAll:"All of its scenes were deleted, it cannot be played. Tap ✎ to fix it.",lostEdit:n=>n===1?"The scene of 1 step was deleted. Pick another one for it, or remove the step.":`The scenes of ${n} steps were deleted. Pick others for them, or remove the steps.`,lostDrop:"Remove",cueNext:n=>`Next: ${n}`,cueEnd:"End of the show",needStep:"Add at least one step",showSaved:"Show saved",
 playing:(n,i,c,s)=>`▶ ${n} – step ${i}/${c}${s?": "+s:""}`,
 start:"Start address",channels:"channels",chOpen:"Channels ▲",chClosed:"Channels ▼",overlap:"⚠ Address range overlaps another fixture.",
 def:"Default:",fades:"fade",addCh:"＋ Channel",loadType:"Change type",saveType:"Save as type",none:"– none (default values) –",
@@ -462,10 +470,10 @@ stResetN:{power:"bekapcsolás",software:"újraindítás vagy frissítés",crash:
 stUp:(d,h,m)=>d?`${d} nap ${h} ó`:h?`${h} ó ${m} p`:`${m} perc`,restart:"Újraindítás",factory:"Gyári visszaállítás",
 tabFx:"Effektek",master:"Fő szabályzók",masterDim:"Fő fényerő",masterSpeed:"Fő sebesség",masterHelp:"Mindenre egyszerre hatnak: az összes lámpára, illetve az effektek, az áttűnések és a show-k sebességére.",
 tempo:"Tempó",tapHere:"Koppints a zene ütemére",tapHelp:"Koppints legalább 4-szer a zenére. Az effektek ezt a tempót követik.",
-moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás","Véletlen"],size:"Méret",mvBeats:"Egy kör ennyi ütés",mvBeatsR:"Ennyi ütésenként új hely",spread:"A lámpák egymás után mozogjanak",
+moves:"Mozgás",moveNames:["Kör","Nyolcas","Hullám","Pásztázás","Véletlen"],size:"Méret",mvBeats:"Sebesség: egy kör ennyi ütés",mvBeatsR:"Sebesség: ennyi ütésenként új hely",slow:"lassú",fast:"gyors",spread:"A lámpák egymás után mozogjanak",
 panDeg:"Pan tartomány (°)",tiltDeg:"Tilt tartomány (°)",
 mvHelp:"A mozgás közepe az a pont, amit az Élő fül padján beállítasz. A kör és a nyolcas akkor a legsimább, ha a pad középen áll. Az aktív gombra újra koppintva leáll.",
-colorFx:"Színeffektek",colorFxNames:["Szivárvány","Futófény","Pulzálás"],cxBeats:["Egy kör ennyi ütés","Egy lépés ennyi ütés","Egy pulzálás ennyi ütés"],
+colorFx:"Színeffektek",colorFxNames:["Szivárvány","Futófény","Pulzálás"],cxBeats:["Sebesség: egy kör ennyi ütés","Sebesség: egy lépés ennyi ütés","Sebesség: egy pulzálás ennyi ütés"],
 fxOn:n=>`✦ ${n}`,dimAt:n=>`fényerő ${n}%`,speedAt:n=>`sebesség ${n}%`,
 tabPads:"Gombok",noPads:"Még nincs gyorsgomb. Egy gyorsgomb jelenetet, show-t, effektet vagy palettát indít. Az „Új gomb” gombbal készítheted el az elsőt.",
 padAdd:"＋ Új gomb",padEdit:"✎ Szerkesztés",padDone:"✓ Kész",padEdHelp:"Koppints egy gombra, ha módosítani, áthelyezni vagy törölni szeretnéd.",padNew:"Új gyorsgomb",padChange:"Gyorsgomb szerkesztése",padDoes:"Mit indítson",color:"Szín",padMode:"Hogyan működjön",
@@ -486,7 +494,7 @@ sceneMenu:n=>`„${n}”\n1 = átnevezés\n2 = felülírás a mostani beállít�
 newName:"Új név:",confirmDel:n=>`Törlöd: ${n}?`,
 steps:"lépés",loops:"ismétlődik",noShows:"Még nincs show. Előbb ments el pár jelenetet, aztán itt fűzd össze őket.",
 needScene:"Előbb ments el legalább egy jelenetet",confirmDelShow:"Törlöd ezt a show-t?",
-stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",goStep:"GO gombra vár",goAll:"Minden lépés a GO gombra várjon",goSteps:"GO gombbal",cueBack:"◀ Vissza",cueNext:n=>`Következik: ${n}`,cueEnd:"A show vége",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
+stepScene:k=>`${k}. jelenet`,fade:"Áttűnés",hold:"Kitartás",goStep:"GO gombra vár",goAll:"Minden lépés a GO gombra várjon",goSteps:"GO gombbal",cueBack:"◀ Vissza",goTip:"Léptetés kézzel",shHelp:"A ▶ magától játssza le a show-t. A GO-val te lépteted: minden jelenet addig marad, amíg meg nem nyomod a fent megjelenő nagy GO gombot.",sceneUsed:s=>`Ezek a show-k használják: ${s}. Náluk ez a lépés kimarad majd.`,lostScene:"⚠ törölt jelenet",lostSome:n=>`${n} lépés jelenetét törölték, ez kimarad`,lostAll:"Minden jelenetét törölték, nem játszható le. A ✎ gombbal javíthatod.",lostEdit:n=>`${n} lépés jelenetét törölték. Válassz helyette másikat, vagy vedd ki a lépést.`,lostDrop:"Kiveszem",cueNext:n=>`Következik: ${n}`,cueEnd:"A show vége",needStep:"Adj hozzá legalább egy lépést",showSaved:"Show elmentve",
 playing:(n,i,c,s)=>`▶ ${n} – ${i}/${c}. lépés${s?": "+s:""}`,
 start:"Kezdőcím",channels:"csatorna",chOpen:"Csatornák ▲",chClosed:"Csatornák ▼",overlap:"⚠ A címtartomány átfed egy másik lámpáéval.",
 def:"Alap:",fades:"áttűnik",addCh:"＋ Csatorna",loadType:"Típus cseréje",saveType:"Mentés típusként",none:"– nincs (alapértékek) –",
@@ -546,7 +554,7 @@ const OFF=11;
 const FADES=[0,0.5,1,2,5];
 
 let cfg=null,ed=null,cfgSrc="",undo=[],scenes=[],shows=[],pads=[],lit=[],pals=[],prs=[],groups=[],fixMap=[],fixN=0,   // cfg: the saved settings; ed: the copy edited on the Settings tab. fixMap: where each fixture was in the list at the last save (-1 = new)
-  vals=[],play=null,step=0,bo=false,art=false,info={};
+  vals=[],play=null,step=0,allGo=false,bo=false,art=false,info={};
 let fx={m:{t:0,s:30,b:8,f:0,o:false},c:{t:0,b:4,f:0}},mdim=100,mspd=100,bpm=120,fxLocal=0;   // effects, master dimmer/speed, tempo
 let ws=null,pending={},lastLocal=0,fadeSel=1,editShow=null,offs=[],sel=[0],openFx=-1;
 
@@ -614,8 +622,8 @@ function connect(){
 function onState(m){
   if(m.t!=="state")return;
   if(m.rev!==undefined&&m.rev!==info.rev&&!busy&&!(info.rev>m.rev&&info.rev-m.rev<1000))reload();   // another phone saved something, or the ESP32 restarted
-  const pChanged=m.play!==play||m.step!==step,now=Date.now();
-  play=m.play;step=m.step??0;bo=m.bo;art=m.art;
+  const pChanged=m.play!==play||m.step!==step||!!m.go!==allGo,now=Date.now();
+  play=m.play;step=m.step??0;allGo=!!m.go;bo=m.bo;art=m.art;
   if(now-lastLocal<=500||now-fxLocal<=500){clearTimeout(late);late=setTimeout(()=>send({c:"state"}),600)}   // skipped below, so ask again
   if(now-lastLocal>500&&m.v.length===total()){vals=m.v;updLive()}
   if(m.fx&&now-fxLocal>500){const same=JSON.stringify([fx,mdim,mspd,bpm])===JSON.stringify([m.fx,m.md,m.ms,m.bpm]);fx=m.fx;mdim=m.md;mspd=m.ms;bpm=m.bpm;if(!same)renderFx()}
@@ -645,14 +653,16 @@ function updStatus(){
   $("fxB").classList.toggle("on",act.length>0);$("fxB").textContent=t("fxOn",act.join(" · "));
   $("playB").classList.toggle("on",!!sh);
   if(sh){const st=sh.steps[step];const sc=st&&scenes.find(x=>x.id===st.scene);$("playB").textContent=t("playing",sh.name,step+1,sh.steps.length,sc&&sc.name)}
-  const cue=!!sh&&hasGo(sh);$("cueB").classList.toggle("on",cue);
+  const cue=!!sh&&(allGo||hasGo(sh));$("cueB").classList.toggle("on",cue);
   if(cue){
-    const n=sh.steps[step+1]||(sh.loop?sh.steps[0]:null),sc=n&&scenes.find(x=>x.id===n.scene);
-    $("cueNx").textContent=n?t("cueNext",sc?sc.name:t("padLost")):t("cueEnd");$("cueBk").disabled=!step;
-    $("cueGo").classList.toggle("wait",!!(sh.steps[step]||{}).go);   // green: waits for the button; otherwise it goes on by itself, too
+    const ok=x=>stepScene(x),i=sh.steps.findIndex((x,k)=>k>step&&ok(x)),n=i>=0?sh.steps[i]:sh.loop?sh.steps.find(ok):null;   // like the firmware: steps without a scene are left out
+    $("cueNx").textContent=n?t("cueNext",stepScene(n).name):t("cueEnd");$("cueBk").disabled=!sh.steps.some((x,k)=>k<step&&ok(x));
+    $("cueGo").classList.toggle("wait",allGo||!!(sh.steps[step]||{}).go);   // green: waits for the button; otherwise it goes on by itself, too
   }
 }
 function hasGo(sh){return sh.steps.some(s=>s.go)}
+function stepScene(st){return scenes.find(x=>x.id===st.scene)}
+function lostSteps(sh){return sh.steps.filter(s=>!stepScene(s)).length}   // their scene was deleted
 $("cueGo").onclick=()=>send({c:"go"});
 $("cueBk").onclick=()=>send({c:"back"});
 $("bo").onclick=()=>send({c:"blackout",on:!bo});
@@ -1040,7 +1050,7 @@ $("sceneGrid").addEventListener("click",async e=>{
     else if(a==="2")capture(s)
     else if(a==="3"&&m>0){list.splice(m-1,0,list.splice(m,1)[0])}
     else if(a==="4"&&m<list.length-1){list.splice(m+1,0,list.splice(m,1)[0])}
-    else if(a==="5"){if(!confirm(t("confirmDel",s.name)))return;list.splice(m,1)}
+    else if(a==="5"){const u=shows.filter(h=>h.steps.some(x=>x.scene===s.id)).map(h=>h.name);if(!confirm(t("confirmDel",s.name)+(u.length?"\n\n"+t("sceneUsed",u.join(", ")):"")))return;list.splice(m,1)}
     else return;
     await post("/api/scenes",list);scenes=list;renderScenes();renderPads();renderShows();toast(t("saved"));return;
   }
@@ -1055,7 +1065,7 @@ const PAD_COLS=["#ff3b3b","#ff7a1a","#ffc400","#2ecc55","#12c2b2","#19b5ff","#2f
 let padEditing=false,pd=null,pdNamed=false,pdColored=false;   // pd: the pad open in the editor
 const down=new Map();   // held pads: pointerId -> {id, el, timer}
 function lum(h){const n=parseInt(h.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11}
-function padOk(p){return p.k==="scene"?scenes.some(s=>s.id===p.ref):p.k==="show"?shows.some(s=>s.id===p.ref):p.k==="pal"?pals.some(s=>s.id===p.ref):true}
+function padOk(p){return p.k==="scene"?scenes.some(s=>s.id===p.ref):p.k==="show"?shows.some(s=>s.id===p.ref&&lostSteps(s)<s.steps.length):p.k==="pal"?pals.some(s=>s.id===p.ref):true}
 function renderPads(){
   releaseAll();
   $("noPads").style.display=pads.length?"none":"";$("padEdit").style.display=pads.length?"":"none";
@@ -1182,14 +1192,16 @@ $("pdSheet").addEventListener("click",e=>{if(e.target===$("pdSheet"))closePad()}
 function showDur(sh){return sh.steps.reduce((a,s)=>a+s.fade+s.hold,0)/1000}
 function renderShows(){
   $("showList").innerHTML=shows.length?shows.map((s,k)=>`<div class="card ${play===s.id?"playing":""}"><div class="row">
-    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${hasGo(s)?t("goSteps"):showDur(s).toFixed(1)+" "+t("sec")}${s.loop?" · "+t("loops"):""}</div></div>
-    ${play===s.id?`<button class="b p" data-stop="1">■</button>`:`<button class="b p" data-play="${k}">▶</button>`}
+    <div class="grow"><b>${esc(s.name)}</b>${cfg&&cfg.autoplay===s.id?" ⭐":""}<div class="mut">${s.steps.length} ${t("steps")} · ${hasGo(s)?t("goSteps"):showDur(s).toFixed(1)+" "+t("sec")}${s.loop?" · "+t("loops"):""}</div>${lostSteps(s)?`<div class="lost">⚠ ${lostSteps(s)===s.steps.length?t("lostAll"):t("lostSome",lostSteps(s))}</div>`:""}</div>
+    ${play===s.id?`<button class="b p" data-stop="1">■</button>`:lostSteps(s)===s.steps.length?"":(s.steps.length>1&&!s.steps.every(x=>x.go)?`<button class="b go" data-gop="${k}" title="${esc(t("goTip"))}">GO</button>`:"")+`<button class="b p" data-play="${k}">▶</button>`}
     <button class="b" data-ed="${k}">✎</button></div></div>`).join(""):`<p class="mut">${t("noShows")}</p>`;
+  $("shHelp").style.display=shows.length?"":"none";
   updStatus();
 }
 $("showList").addEventListener("click",e=>{
   const d=e.target.dataset;
   if(d.play!==undefined)send({c:"play",id:shows[d.play].id});
+  else if(d.gop!==undefined)send({c:"play",id:shows[d.gop].id,go:true});
   else if(d.stop)send({c:"stop"});
   else if(d.ed!==undefined)openEd(+d.ed);
 });
@@ -1200,7 +1212,7 @@ $("newShow").onclick=()=>{
 function openEd(k){
   editShow=k<0?{id:uid(),name:`Show ${shows.length+1}`,loop:true,steps:scenes.slice(0,4).map(s=>({scene:s.id,fade:1000,hold:2000})),_new:true}:JSON.parse(JSON.stringify(shows[k]));
   $("seName").value=editShow.name;$("seLoop").checked=editShow.loop;
-  $("showEd").style.display="";$("showList").style.display="none";$("newShow").style.display="none";
+  $("showEd").style.display="";$("showList").style.display="none";$("newShow").style.display=$("shHelp").style.display="none";
   $("seDel")?.remove();
   if(!editShow._new){const b=document.createElement("button");b.className="b d";b.id="seDel";b.textContent=t("del");$("seCancel").after(b);b.onclick=async()=>{if(!confirm(t("confirmDelShow")))return;const id=editShow.id,a=shows.filter(s=>s.id!==id);await post("/api/shows",a);shows=a;if(ed.autoplay===id)ed.autoplay="";if(cfg.autoplay===id){const c={...cfg,autoplay:""};await post("/api/config",c);cfg=c;cfgSrc=JSON.stringify(c)}renderPads();closeEd()}}
   renderSteps();window.scrollTo(0,0);
@@ -1208,18 +1220,20 @@ function openEd(k){
 function closeEd(){$("showEd").style.display="none";$("showList").style.display="";$("newShow").style.display="";editShow=null;renderShows();renderSettings()}
 function renderSteps(){
   const opts=scenes.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
-  $("seSteps").innerHTML=editShow.steps.map((st,k)=>`<div class="st" data-k="${k}">
-    <div><small>${t("stepScene",k+1)}</small><select data-f="scene">${opts}</select></div>
+  $("seSteps").innerHTML=editShow.steps.map((st,k)=>`<div class="st ${stepScene(st)?"":"bad"}" data-k="${k}">
+    <div><small>${t("stepScene",k+1)}</small><select data-f="scene">${stepScene(st)?"":`<option value="${esc(st.scene)}">${t("lostScene")}</option>`}${opts}</select></div>
     <div><small>${t("fade")}</small><input type="number" step="0.1" min="0" data-f="fade" value="${st.fade/1000}"></div>
     <div><small>${t("hold")}</small><input type="number" step="0.1" min="0" data-f="hold" value="${st.hold/1000}" ${st.go?"disabled":""}></div>
     <div class="ctl"><label class="row grow" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" data-f="go" ${st.go?"checked":""}> ${t("goStep")}</label><button class="b s" data-a="up">↑</button><button class="b s" data-a="dn">↓</button><button class="b s" data-a="dup">⧉</button><button class="b s d" data-a="del">✕</button></div></div>`).join("");
   document.querySelectorAll("#seSteps .st").forEach(el=>el.querySelector("select").value=editShow.steps[el.dataset.k].scene);
+  const lost=lostSteps(editShow);$("seLost").style.display=lost?"":"none";$("seLostT").textContent="⚠ "+t("lostEdit",lost);
   $("seGo").checked=editShow.steps.length>0&&editShow.steps.every(s=>s.go);
 }
+$("seLostB").onclick=()=>{editShow.steps=editShow.steps.filter(stepScene);renderSteps()};
 $("seGo").onchange=e=>{editShow.steps.forEach(s=>s.go=e.target.checked);renderSteps()};
 $("seSteps").addEventListener("change",e=>{
   const k=e.target.closest(".st").dataset.k,f=e.target.dataset.f,st=editShow.steps[k];
-  if(f==="scene")st.scene=e.target.value;else if(f==="go"){st.go=e.target.checked;renderSteps()}else st[f]=Math.max(0,Math.round(parseFloat(e.target.value||0)*1000));
+  if(f==="scene"){st.scene=e.target.value;renderSteps()}else if(f==="go"){st.go=e.target.checked;renderSteps()}else st[f]=Math.max(0,Math.round(parseFloat(e.target.value||0)*1000));
 });
 $("seSteps").addEventListener("click",e=>{
   const a=e.target.dataset.a;if(!a)return;const k=+e.target.closest(".st").dataset.k,s=editShow.steps;

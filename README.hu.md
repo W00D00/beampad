@@ -17,7 +17,8 @@ Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy
 - mozgáseffektek (kör, nyolcas, hullám, pásztázás, véletlen) és színeffektek (szivárvány, futófény, pulzálás) állítható mérettel és sebességgel, jelenetbe is menthetők
 - fő fényerő és fő sebesség, amelyek mindenre egyszerre hatnak
 - tap tempo: koppints a zenére, és az effektek követik az ütemet
-- **léptethető jelenetlista**: a show lépései időre mennek, vagy a nagy GO gombra várnak (például színdarabhoz)
+- **léptethető jelenetlista**: a show lépései időre mennek, vagy a nagy GO gombra várnak (például színdarabhoz); bármelyik show elindítható léptetve is
+- jelzi, ha egy show törölt jelenetet használ, és segít kijavítani
 - induláskor: egy kiválasztott show, vagy az **utolsó állapot** áramszünet után is
 - lézer gomb a színek között, ha a lámpának van „Lézer” típusú csatornája: egy nyomás be, még egy nyomás ki. A színektől független, de a „Ki” és a „Sötét” a lézert is lekapcsolja. Soha ne nézz a fénysugárba!
 - „Sötét” gomb (blackout), Stop gomb
