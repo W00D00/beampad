@@ -2,7 +2,7 @@
 
 🇭🇺 Magyarul: [manual.hu.md](manual.hu.md)
 
-Version: 1.17.0. Wiring and installation are in the [README](../README.md).
+Version: 1.18.0. Wiring and installation are in the [README](../README.md).
 
 **Contents**
 
@@ -52,26 +52,29 @@ Everything on the **Live** tab goes to the fixture at once.
 
 <img src="img/en-pads.jpg" width="250" alt="Pads">
 
-The *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement or a color effect. You can also set its name, color and, for effects, the size and speed. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
+The *Pads* tab holds big buttons for live use. Tap **New pad** and choose what it starts: a scene, a show, a saved position or color, a movement, a color or a brightness effect. You can also set its name, color and, for effects, everything the Effects tab offers. To change, move or delete a pad, tap **Edit** first, so nothing changes by accident while playing. Up to 48 pads; they are part of the backup file.
 
 - *Stays on*: the first tap turns the pad on, the second one turns it off. For a scene or a show “off” means that the light (the laser too) goes out and the effects stop, while the head stays where it is. Lit pads show what is on.
 - *While held* (dashed border): works only while your finger is on it, then everything carries on as before, even a running show. A held scene changes the light but does not move the head, so a white scene makes a good flash button. If the phone loses the connection, the ESP32 lets go of the pad within about 2 seconds.
 - A saved position or color stays until you choose something else; a second tap does not turn it off.
-- A movement and a color effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
+- A movement, a color and a brightness effect can run together, on top of a scene. Start the scene first: a scene brings its own effects, or stops them if it was saved without any.
 - Held pads can flash quickly. Flashing light can trigger seizures in people with photosensitive epilepsy.
 
 ## 4. Effects
 
-<img src="img/en-effects.jpg" width="250" alt="Effects">
+<img src="img/en-effects.jpg" width="250" alt="Effects"> <img src="img/en-lightfx.jpg" width="250" alt="Effects">
 
-The *Effects* tab has everything that runs by itself.
+The *Effects* tab has everything that runs by itself. There are three kinds, *Movement*, *Color effects* and *Brightness effects*. One of each can run at the same time, independently, and each one runs on the fixtures that were selected when you tapped its button. So the moving heads can circle while the PAR lamps go through the rainbow and everything pulses. Tapping the lit button again stops only that effect.
 
 - *Movement* moves the head around the spot set on the Live tab's pad, so dragging the pad moves the whole shape. Speed is set in beats per round. The circle and the figure 8 are smoothest when the pad is centered and the lamp points straight up (or down). The circle then goes around once and comes back the same way, because the pan range is limited. For correct shapes, enter the fixture's pan and tilt range in *Settings → Fixtures* (450° and 180° for the default fixture).
 - *Random* moves the head to a new random spot around the point on the pad every time the set number of beats has passed, then rests there until the next one. Its speed is set under *beats until the next spot*: 32 is the slowest, 2 the fastest. *Tempo* and *Master speed* change it too. For a pad, set it in the pad's editor. *Size* sets how far it may go. With several fixtures, each one goes its own way.
-- *Color effects*: *Rainbow* cycles through the hues. *Chase* runs the light along several fixtures; on a single RGB fixture it steps through six colors. *Pulse* fades in and out and is brightest on the beat. They leave the laser alone. Picking a color button ends the rainbow.
+- *Color effects*, for RGB fixtures: *Rainbow* cycles through the hues. *Color steps* jumps through six colors. *Random colors* picks a new one each time, a different one for every fixture. *Two colors* swaps the two colors you choose; neighboring fixtures have the opposite ones. Picking a color button ends the color effect.
+- *Brightness effects*: *Pulse* fades in and out and is brightest on the beat. *Chase* lights one fixture after another, *Wave* does the same with soft transitions; these two need at least two fixtures. No effect touches the laser.
+- *Delay between the lamps* appears when several fixtures are selected. At 0° they all do the same thing together, at 360° they are spread evenly over a whole round. *Wave* always runs along the fixtures, so it has no such slider.
+- *Reverse direction* runs the effect backwards: the circle turns the other way, the chase starts from the other end.
 - *Tempo*: tap the button at least 4 times to the music (40–240 BPM). The last tempo is remembered after power-off.
 - *Master dimmer* scales the light of all fixtures (the laser too), *Master speed* scales effects, fades and shows (10–200%). Both return to 100% after power-off, unless *On startup* is set to *Last state*.
-- Effects run on the fixtures selected when you tapped the effect button. *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
+- *Save as scene* stores the running effects too, and a scene saved without effects stops them. Scenes saved before version 1.9 do not change the running effects.
 - The *Stop* button stops the show and the effects. Fast pulsing can trigger seizures in people with photosensitive epilepsy.
 
 ## 5. Palettes
@@ -152,7 +155,15 @@ The last state is saved 3 seconds after a change, so a more recent change can be
 
 <img src="img/en-fixtures.jpg" width="250" alt="Multiple fixtures">
 
-*Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures.
+*Settings → Fixtures → New fixture*, then pick its type from the list. The next free address is assigned automatically (e.g. 1, 14, 27… with 13-channel fixtures); set the same address on the fixture. Choose which fixture(s) to control at the top of the Live tab. Scenes always store the state of all fixtures. BeamPad handles up to 16 fixtures and 512 channels.
+
+**Reverse and limits**, for every fixture that has pan and tilt:
+
+<img src="img/en-mount.jpg" width="250" alt="Reverse and limits"> <img src="img/en-limit.jpg" width="250" alt="The limit on the pad">
+
+- *Reverse pan*, *Reverse tilt*: for a lamp that hangs upside down or faces the other way. It then moves the same way as the others when you drag the pad.
+- *Pan limit*, *Tilt limit*: the head does not turn outside these values, not even during an effect. Drag the pad on the Live tab to where it may still go, read the two numbers in its corner, and enter them here. A dashed frame on the pad shows the allowed area.
+- After a change tap **Save settings**. Neither applies while QLC+ controls the lamps over Art-Net, and most lamps also turn all the way around by themselves when switched on. So do not rely on the limit for safety.
 
 ## 12. Fixture types and profiles
 
@@ -182,6 +193,18 @@ The fixture is added to the list, and its type to *My types* if there is room (2
 ## 14. ESP32 status
 
 Near the bottom of *Settings*, refreshed every few seconds. The temperature is measured inside the chip, so it is higher than what you feel on the board; with the WiFi on, 40–60 °C is usual. It turns yellow from 70 °C and red from 85 °C. On the classic ESP32 the reading is only a rough guide, the ESP32-S3 has a proper sensor. *Last start* tells why the ESP32 last started: “low voltage” means a weak charger or cable.
+
+**Status light:** the small light on the board shows what BeamPad is doing. You can switch it off at the bottom of Settings.
+
+| ESP32-S3 | Meaning |
+|---|---|
+| Green | Ready, no phone is connected |
+| Blue | A phone is connected |
+| Blinking purple | A show is running |
+| Yellow | Art-Net (QLC+) controls the lamps |
+| Red | Storage error, or the chip is 85 °C or hotter |
+
+The classic ESP32 has a single blue light: on means a phone is connected, blinking means a show is running. The light cannot tell whether the lamp really receives the DMX signal.
 
 ## 15. Using QLC+
 
@@ -228,6 +251,8 @@ About the file:
 | It restarts by itself | See *Last start* in *Settings → ESP32 status*; “low voltage” means a weak charger or USB cable |
 | Fixture flickers | 120 Ω terminator at the end of the chain; use proper DMX or microphone cable |
 | Wrong channel moves | Fix the channel map in Settings |
+| The head moves the wrong way | *Settings → Fixtures*: tick *Reverse pan* or *Reverse tilt* |
+| The status light stays dark | Some ESP32-S3 boards have a solder pad marked “RGB” that must be bridged first |
 | Forgotten WiFi password | Re-upload with *Tools → Erase All Flash Before Sketch Upload: Enabled*; this wipes everything and restores the default beampad123 |
 
 ## 18. Safety

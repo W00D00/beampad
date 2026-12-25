@@ -5,10 +5,11 @@
 // - Web UI (index_html.h), WebSocket for live control
 // - Scenes and shows stored in flash (LittleFS), playback without a phone; show steps run by time or wait for the GO button
 // - On power-up: the defaults, a chosen show, or the last state
-// - Movement and color effects on top of the live values, scenes and shows, timed by a tap tempo
+// - Movement, color and brightness effects, side by side, on top of the live values, scenes and shows, timed by a tap tempo
 // - Palettes: saved positions and colors; scenes made with one follow it when it changes
 // - Pads: big buttons that start a scene, a show, an effect or a palette; they latch, or work only while held down
 // - Firmware update over WiFi (OTA) from the web UI or the Arduino IDE, with rollback if the new version does not start
+// - Status LED on the board (RGB on the ESP32-S3)
 // - Status of the ESP32 itself for the Settings tab: chip temperature, WiFi, memory, uptime
 // - Optional Art-Net input (so QLC+ can control it over WiFi)
 
@@ -36,7 +37,13 @@
 #if CONFIG_IDF_TARGET_ESP32
 #define LED_PIN    2    // blue LED on most classic ESP32 DevKits
 #else
-#define LED_PIN    -1   // S3: the board has an RGB LED, not used
+#define LED_PIN    -1   // S3: the board has an RGB LED instead
+#endif
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+static const uint8_t RGB_PINS[] = { 48, 38 };   // RGB LED of the S3 boards: GPIO48 or, on newer ones, GPIO38. Both get the signal.
+#if ESP_ARDUINO_VERSION < ESP_ARDUINO_VERSION_VAL(3, 1, 0)
+#define rgbLedWrite neopixelWrite
 #endif
 #endif
 
@@ -45,20 +52,27 @@
 #define MAXV 512        // max channels of all fixtures together
 #define MAXPADS 48
 #define MAXPALS 64
-#define FW_VERSION "1.17.0"
+#define FW_VERSION "1.18.0"
 // The web UI looks for this marker in a .bin file to check that it is BeamPad for the right chip
 static const char FW_MARK[] = "BEAMPAD-FW|" FW_VERSION "|" CONFIG_IDF_TARGET "|";
 
 // ---------------------------------------------------------------- Data structures
 struct Channel { String name; String type; uint8_t def; bool fade; };
-struct Fixture { String name; uint16_t start; std::vector<Channel> ch; uint16_t off; uint16_t panDeg, tiltDeg; };   // panDeg/tiltDeg: full range of movement
+struct Fixture { String name; uint16_t start; std::vector<Channel> ch; uint16_t off; uint16_t panDeg, tiltDeg;   // panDeg/tiltDeg: full range of movement
+  bool panInv, tiltInv; uint8_t panMin, panMax, tiltMin, tiltMax; };   // mounted the other way round; limits as shown on the pad (0..255)
 
 // Effects. "beats" = length of one cycle in beats, "mask" = bit k set: runs on fixture k
 enum MoveType  : uint8_t { MV_OFF, MV_CIRCLE, MV_EIGHT, MV_WAVE, MV_SWEEP, MV_RANDOM, MV_COUNT };
-enum ColorType : uint8_t { CO_OFF, CO_RAINBOW, CO_CHASE, CO_PULSE, CO_COUNT };
-struct MoveFx  { uint8_t type = MV_OFF; uint8_t size = 30; uint8_t beats = 8; uint16_t mask = 0; bool spread = false; };
-struct ColorFx { uint8_t type = CO_OFF; uint8_t beats = 4; uint16_t mask = 0; };
-struct Fx      { MoveFx m; ColorFx c; };
+enum ColorType : uint8_t { CO_OFF, CO_RAINBOW, CO_STEPS, CO_RANDOM, CO_SWAP, CO_COUNT };
+enum DimType   : uint8_t { DI_OFF, DI_CHASE, DI_PULSE, DI_WAVE, DI_COUNT };
+// "phase" = delay between the fixtures in degrees of a cycle: 0 = together, 360 = spread evenly over a whole cycle. "rev" = backwards
+struct MoveFx  { uint8_t type = MV_OFF; uint8_t size = 30; uint8_t beats = 8; uint16_t mask = 0; uint16_t phase = 0; bool rev = false; };
+struct LightFx { uint8_t type = 0; uint8_t beats = 4; uint16_t mask = 0; uint16_t phase = 0; bool rev = false; };
+struct Fx      {                // three layers that run independently: movement, color, brightness
+  MoveFx m; LightFx c, d;
+  uint32_t c1 = 0xFF0000, c2 = 0x0000FF;   // the two colors of CO_SWAP
+  Fx() { c.phase = 360; }
+};
 
 // Palette: only a position (per fixture) or only a color (the same for every fixture)
 struct PalPos  { bool set; uint16_t pan, tilt; };     // 16-bit values
@@ -75,14 +89,14 @@ struct Scene   {
 struct Step    { String sceneId; uint32_t fade; uint32_t hold; bool go; };   // go: waits for the GO button instead of the hold time
 struct Show    { String id; String name; bool loop; std::vector<Step> steps; };
 
-enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR, PAD_PALETTE };
+enum PadKind : uint8_t { PAD_SCENE, PAD_SHOW, PAD_MOVE, PAD_COLOR, PAD_DIM, PAD_PALETTE };
 struct Pad     {
   String id; PadKind kind;
   String ref;                  // scene, show or palette id
   uint16_t mask;               // palette: fixtures, 0 = all
   bool hold;                   // true: works only while held down
   uint32_t fade;               // scene, palette: fade time in ms
-  Fx fx;                       // effect: only the movement or the color half is used; mask 0 = every fixture that can do it
+  Fx fx;                       // effect: only the layer of this kind is used; mask 0 = every fixture that can do it
 };
 
 #define LAST_STATE "@last"
@@ -96,6 +110,7 @@ struct Config {
   String apPass = "beampad123";
   String staSsid, staPass;
   String host = "beampad";
+  bool led = true;             // status LED
 } cfg;
 
 std::vector<Scene> scenes;
@@ -134,6 +149,7 @@ double movePhase = 0;          // 0..2 (two rounds, as the circle turns back aft
 uint32_t moveRound = 1;         // whole rounds of movePhase so far; 0 = no spots chosen yet
 struct Off { float x, y; };
 struct Roam { uint32_t round; Off from, to; } roam[MAXFIX];   // random movement: the two spots (-1..1 around the center) of this round
+struct Hue { uint32_t step; float hue; } rndHue[MAXFIX];               // random colors: the color of this step
 Off mvNow[MAXFIX], mvFrom[MAXFIX];   // pan/tilt offset now / when the movement effect was last changed
 uint32_t mvChanged[MAXFIX];
 bool mvPolar[MAXFIX];          // circle/eight is drawn around the pan axis
@@ -181,7 +197,7 @@ bool artActive() { return cfg.artnet && artLast; }                              
 
 // ---------------------------------------------------------------- Default fixture ("super mini moving head", 13 channels, per its manual)
 const char *DEFAULT_CONFIG = R"JSON({
- "ver":2,
+ "ver":3,
  "fixtures":[{"name":"Fixture 1","start":1,"channels":[
   {"name":"Pan (X)","type":"pan","def":128,"fade":true},
   {"name":"Tilt (Y)","type":"tilt","def":128,"fade":true},
@@ -243,6 +259,12 @@ bool parseConfig(const String &s, Config &c) {
     fx.start = constrain((int)(f["start"] | 1), 1, 512);
     fx.panDeg = constrain((int)(f["panDeg"] | 450), 90, 720);     // defaults: the 13-channel mini moving head
     fx.tiltDeg = constrain((int)(f["tiltDeg"] | 180), 90, 360);
+    fx.panInv = f["panInv"] | false;
+    fx.tiltInv = f["tiltInv"] | false;
+    fx.panMin = constrain((int)(f["panMin"] | 0), 0, 255);
+    fx.panMax = constrain((int)(f["panMax"] | 255), (int)fx.panMin, 255);
+    fx.tiltMin = constrain((int)(f["tiltMin"] | 0), 0, 255);
+    fx.tiltMax = constrain((int)(f["tiltMax"] | 255), (int)fx.tiltMin, 255);
     for (JsonObject o : f["channels"].as<JsonArray>()) {
       if (fx.ch.size() >= MAXCH || c.total + fx.ch.size() >= MAXV) break;
       fx.ch.push_back({ String((const char *)(o["name"] | "")), String((const char *)(o["type"] | "generic")),
@@ -254,6 +276,7 @@ bool parseConfig(const String &s, Config &c) {
     c.fx.push_back(fx);
   }
   if (c.fx.empty()) return false;
+  c.led       = d["led"] | true;
   c.autoplay  = (const char *)(d["autoplay"] | "");
   c.artnet    = d["artnet"] | false;
   c.artnetUni = constrain((int)(d["artnetUni"] | 0), 0, 32767);
@@ -272,23 +295,37 @@ bool parseConfig(const String &s, Config &c) {
   return true;
 }
 
-// Reads {"m":{"t":type,"s":size,"b":beats,"f":mask,"o":spread},"c":{"t":..,"b":..,"f":..}}; missing keys keep their value
+// Reads {"m":{"t":type,"s":size,"b":beats,"f":mask,"p":phase,"r":reversed},"c":{"t":..,"c1":color,"c2":color,..},"d":{..}};
+// m = movement, c = color, d = brightness; missing keys keep their value
 void readFx(JsonVariantConst j, Fx &f) {
-  JsonVariantConst m = j["m"], c = j["c"];
-  f.m.type   = constrain((int)(m["t"] | (int)f.m.type), 0, MV_COUNT - 1);
-  f.m.size   = constrain((int)(m["s"] | (int)f.m.size), 0, 100);
-  f.m.beats  = constrain((int)(m["b"] | (int)f.m.beats), 1, 64);
-  f.m.mask   = (uint16_t)(m["f"] | (int)f.m.mask);
-  f.m.spread = m["o"] | f.m.spread;
-  f.c.type   = constrain((int)(c["t"] | (int)f.c.type), 0, CO_COUNT - 1);
-  f.c.beats  = constrain((int)(c["b"] | (int)f.c.beats), 1, 64);
-  f.c.mask   = (uint16_t)(c["f"] | (int)f.c.mask);
+  JsonVariantConst m = j["m"];
+  f.m.type  = constrain((int)(m["t"] | (int)f.m.type), 0, MV_COUNT - 1);
+  f.m.size  = constrain((int)(m["s"] | (int)f.m.size), 0, 100);
+  f.m.beats = constrain((int)(m["b"] | (int)f.m.beats), 1, 64);
+  f.m.mask  = (uint16_t)(m["f"] | (int)f.m.mask);
+  f.m.phase = constrain((int)(m["p"] | (int)f.m.phase), 0, 360);
+  f.m.rev   = m["r"] | f.m.rev;
+  auto light = [](JsonVariantConst x, LightFx &l, int count) {
+    l.type  = constrain((int)(x["t"] | (int)l.type), 0, count - 1);
+    l.beats = constrain((int)(x["b"] | (int)l.beats), 1, 64);
+    l.mask  = (uint16_t)(x["f"] | (int)l.mask);
+    l.phase = constrain((int)(x["p"] | (int)l.phase), 0, 360);
+    l.rev   = x["r"] | l.rev;
+  };
+  light(j["c"], f.c, CO_COUNT);
+  light(j["d"], f.d, DI_COUNT);
+  f.c1 = (uint32_t)(j["c"]["c1"] | (long)f.c1) & 0xFFFFFF;
+  f.c2 = (uint32_t)(j["c"]["c2"] | (long)f.c2) & 0xFFFFFF;
 }
 
 void writeFx(JsonObject o, const Fx &f) {
-  JsonObject m = o["m"].to<JsonObject>(), c = o["c"].to<JsonObject>();
-  m["t"] = f.m.type; m["s"] = f.m.size; m["b"] = f.m.beats; m["f"] = f.m.mask; m["o"] = f.m.spread;
-  c["t"] = f.c.type; c["b"] = f.c.beats; c["f"] = f.c.mask;
+  JsonObject m = o["m"].to<JsonObject>();
+  m["t"] = f.m.type; m["s"] = f.m.size; m["b"] = f.m.beats; m["f"] = f.m.mask; m["p"] = f.m.phase; m["r"] = f.m.rev;
+  auto light = [](JsonObject x, const LightFx &l) { x["t"] = l.type; x["b"] = l.beats; x["f"] = l.mask; x["p"] = l.phase; x["r"] = l.rev; };
+  JsonObject c = o["c"].to<JsonObject>();
+  light(c, f.c);
+  c["c1"] = f.c1; c["c2"] = f.c2;
+  light(o["d"].to<JsonObject>(), f.d);
 }
 
 bool parseScenes(const String &s, std::vector<Scene> &out) {
@@ -342,7 +379,7 @@ bool parsePads(const String &s, std::vector<Pad> &out) {
     Pad p;
     p.id = (const char *)(o["id"] | "");
     String k = (const char *)(o["k"] | "");
-    p.kind = k == "show" ? PAD_SHOW : k == "move" ? PAD_MOVE : k == "color" ? PAD_COLOR : k == "pal" ? PAD_PALETTE : PAD_SCENE;
+    p.kind = k == "show" ? PAD_SHOW : k == "move" ? PAD_MOVE : k == "color" ? PAD_COLOR : k == "dim" ? PAD_DIM : k == "pal" ? PAD_PALETTE : PAD_SCENE;
     p.mask = (uint16_t)(o["f"] | 0);
     p.ref = (const char *)(o["ref"] | "");
     p.hold = (o["hold"] | false) && p.kind != PAD_SHOW;
@@ -479,32 +516,29 @@ void dimmerUp(uint8_t *t, uint16_t mask) {
       for (size_t c = cfg.fx[k].off, e = c + cfg.fx[k].ch.size(); c < e; c++) if (chKind[c] == K_DIMMER && !t[c]) t[c] = 255;
 }
 
-// Ends a color effect that would hide a color palette: the rainbow, or the color steps of a single fixture
+// Ends a color effect that would hide a color palette
 void unhide(const Palette &p, uint16_t mask, Fx &f) {
-  bool paints = f.c.type == CO_RAINBOW || (f.c.type == CO_CHASE && !(f.c.mask & (f.c.mask - 1)));
-  if (p.color && paints && (f.c.mask & mask)) f.c.type = CO_OFF;
+  if (p.color && (f.c.mask & mask)) f.c.type = CO_OFF;
 }
 
 void clearRefs() { for (auto &x : posRef) x = ""; for (auto &x : colRef) x = ""; }
 
 // Fixtures a pad's effect runs on
 uint16_t padMask(const Pad &p) {
-  uint16_t want = p.kind == PAD_MOVE ? p.fx.m.mask : p.fx.c.mask, can = 0, light = 0;
+  uint16_t want = p.kind == PAD_MOVE ? p.fx.m.mask : p.kind == PAD_COLOR ? p.fx.c.mask : p.fx.d.mask, can = 0;
   for (size_t k = 0; k < cfg.fx.size(); k++) {
     const FixInfo &i = fixInfo[k];
     if (want && !(want >> k & 1)) continue;
-    if (p.kind == PAD_MOVE) { if (i.pan >= 0 && i.tilt >= 0) can |= 1 << k; continue; }
-    if (i.hasLight) light |= 1 << k;
-    if (i.hasRgb) can |= 1 << k;
+    if (p.kind == PAD_MOVE ? i.pan >= 0 && i.tilt >= 0 : p.kind == PAD_COLOR ? i.hasRgb : i.hasLight) can |= 1 << k;
   }
-  if (p.kind == PAD_MOVE || p.fx.c.type == CO_RAINBOW) return can;
-  return p.fx.c.type == CO_CHASE && !(light & (light - 1)) ? can : light;   // on a single fixture the chase steps through colors
+  return can;
 }
 
-// Puts the pad's effect into f, leaving the other half (color or movement) as it is
+// Puts the pad's effect into f, leaving the other layers as they are
 void addPadFx(const Pad &p, Fx &f) {
   if (p.kind == PAD_MOVE) { f.m = p.fx.m; f.m.mask = padMask(p); }
-  if (p.kind == PAD_COLOR) { f.c = p.fx.c; f.c.mask = padMask(p); }
+  if (p.kind == PAD_COLOR) { f.c = p.fx.c; f.c.mask = padMask(p); f.c1 = p.fx.c1; f.c2 = p.fx.c2; }
+  if (p.kind == PAD_DIM) { f.d = p.fx.d; f.d.mask = padMask(p); }
 }
 
 // Works out the running effects from fxBase and the held pad
@@ -515,10 +549,14 @@ void refreshFx() {
     int si = p.kind == PAD_SCENE ? findScene(p.ref) : -1;
     int pi = p.kind == PAD_PALETTE ? findPal(p.ref) : -1;
     if (pi >= 0) unhide(pals[pi], palMask(pals[pi], p.mask), n);
-    if (si >= 0) n.c = scenes[si].hasFx ? scenes[si].fx.c : ColorFx();   // a color effect would hide the held scene
+    if (si >= 0) {                         // color and brightness effects would hide the held scene
+      MoveFx m = n.m;
+      n = scenes[si].hasFx ? scenes[si].fx : Fx();
+      n.m = m;
+    }
     addPadFx(p, n);
   }
-  if (n.m.type != fx.m.type || n.m.mask != fx.m.mask || n.m.spread != fx.m.spread) {
+  if (n.m.type != fx.m.type || n.m.mask != fx.m.mask || n.m.phase != fx.m.phase || n.m.rev != fx.m.rev) {
     memcpy(mvFrom, mvNow, sizeof(mvFrom));   // glide from wherever the head is now
     for (auto &c : mvChanged) c = millis();
   }
@@ -528,7 +566,7 @@ void refreshFx() {
 
 void setFx(const Fx &n) { fxBase = n; refreshFx(); }
 
-void stopFx() { Fx n = fxBase; n.m.type = MV_OFF; n.c.type = CO_OFF; setFx(n); }
+void stopFx() { Fx n = fxBase; n.m.type = MV_OFF; n.c.type = CO_OFF; n.d.type = DI_OFF; setFx(n); }
 
 // Scene -> flat values. Maps the scene's per-fixture arrays onto the current fixtures;
 // anything missing (e.g. a fixture added later) gets its default value.
@@ -650,7 +688,7 @@ void engineTick() {
 }
 
 // ---------------------------------------------------------------- Pads (call with mtx held)
-// Color effects need some light: raises a zero dimmer, and starts from white if no color is set
+// Color and brightness effects need some light: raises a zero dimmer, and starts from white if no color is set
 void lightUp(uint8_t *v, uint16_t mask) {
   for (size_t f = 0; f < cfg.fx.size(); f++) {
     if (!(mask >> f & 1)) continue;
@@ -710,9 +748,10 @@ bool padLit(size_t i) {
   uint16_t mask = padMask(p);
   if (!mask) return false;
   const MoveFx &m = fxBase.m, &pm = p.fx.m;
-  const ColorFx &c = fxBase.c, &pc = p.fx.c;
-  if (p.kind == PAD_MOVE) return m.type != MV_OFF && m.type == pm.type && m.size == pm.size && m.beats == pm.beats && m.spread == pm.spread && m.mask == mask;
-  return c.type != CO_OFF && c.type == pc.type && c.beats == pc.beats && c.mask == mask;
+  const LightFx &c = p.kind == PAD_COLOR ? fxBase.c : fxBase.d, &pc = p.kind == PAD_COLOR ? p.fx.c : p.fx.d;
+  if (p.kind == PAD_MOVE) return m.type != MV_OFF && m.type == pm.type && m.size == pm.size && m.beats == pm.beats && m.phase == pm.phase && m.rev == pm.rev && m.mask == mask;
+  if (p.kind == PAD_COLOR && c.type == CO_SWAP && (fxBase.c1 != p.fx.c1 || fxBase.c2 != p.fx.c2)) return false;
+  return c.type && c.type == pc.type && c.beats == pc.beats && c.phase == pc.phase && c.rev == pc.rev && c.mask == mask;
 }
 
 // Latching pad: the first tap starts it, the next one stops it
@@ -735,8 +774,8 @@ void tapPad(int i) {
   if (!mask) return;
   Fx n = fxBase;
   addPadFx(p, n);
-  if (lit) { if (p.kind == PAD_MOVE) n.m.type = MV_OFF; else n.c.type = CO_OFF; }
-  else if (p.kind == PAD_COLOR && playIdx < 0) {
+  if (lit) { if (p.kind == PAD_MOVE) n.m.type = MV_OFF; else (p.kind == PAD_COLOR ? n.c : n.d).type = 0; }
+  else if (p.kind != PAD_MOVE && playIdx < 0) {
     lightUp(fading ? fadeTo : val, mask);
     if (fading) for (size_t c = 0; c < cfg.total; c++) if (!chFade[c]) val[c] = fadeTo[c];
   }
@@ -782,6 +821,7 @@ void applyFlash(uint8_t *o) {
   if (flashPad < 0) return;
   if (pads[flashPad].kind == PAD_SCENE) { for (size_t i = 0; i < cfg.total; i++) if (!chHead[i]) o[i] = flashVal[i]; }
   else if (pads[flashPad].kind == PAD_COLOR) lightUp(o, fx.c.mask);
+  else if (pads[flashPad].kind == PAD_DIM) lightUp(o, fx.d.mask);
   else if (pads[flashPad].kind == PAD_PALETTE) {
     int pi = findPal(pads[flashPad].ref);
     if (pi < 0) return;
@@ -820,13 +860,13 @@ Off moveOffset(size_t k, float x, float y, int n, int cnt) {
   const float DEG = (float)M_PI / 180;
   const Fixture &fixt = cfg.fx[k];
   float P = fixt.panDeg * DEG, T = fixt.tiltDeg * DEG;
-  float p = movePhase;
-  if ((fx.m.spread || fx.m.type == MV_WAVE) && cnt > 1) p += (float)n / cnt;   // the wave always runs along the fixtures
+  float shift = (float)n / cnt * (fx.m.type == MV_WAVE ? 1 : fx.m.phase / 360.0f);   // the wave always runs along the fixtures
+  float p = (fx.m.rev ? -movePhase : movePhase) + shift;
   float a = p * 2 * (float)M_PI, size = fx.m.size / 100.0f;
 
   float c = (y - 0.5f) * T;                    // angle between the beam and the pan axis
   if (fx.m.type == MV_RANDOM) {                // a new random spot in every round, each fixture has its own
-    float q = movePhase - floor(movePhase) + (fx.m.spread && cnt > 1 ? (float)n / cnt : 0);
+    float q = movePhase - floor(movePhase) + shift;
     uint32_t round = moveRound + (uint32_t)q;
     Roam &w = roam[k];
     if (w.round != round) {
@@ -929,36 +969,78 @@ void applyMove(uint8_t *o) {
   }
 }
 
-void applyColorAndMaster(uint8_t *o) {
+// Color of RGB fixture f, the n-th of cnt in the color effect
+void fxColor(size_t f, int n, int cnt, uint8_t *rgb) {
   static const uint8_t STEPS[6][3] = { {255,0,0}, {255,180,0}, {0,255,0}, {0,255,255}, {0,0,255}, {160,0,255} };
-  double cyc = beatPos / fx.c.beats;           // whole cycles (rainbow, pulse) or steps (chase)
+  double cyc = beatPos / fx.c.beats;             // whole cycles (rainbow) or steps
   uint32_t step = (uint32_t)floor(cyc);
-  float ph = cyc - floor(cyc);
-  int cnt = 0, n = 0;
-  for (size_t f = 0; f < cfg.fx.size(); f++) cnt += (fx.c.mask >> f & 1) && fixInfo[f].hasLight;
+  float shift = (float)n / cnt * fx.c.phase / 360;
+  if (fx.c.type == CO_RAINBOW) {
+    float h = (float)(cyc - floor(cyc));
+    h = (fx.c.rev ? -h : h) + shift;
+    hueRgb(h - floorf(h), rgb);
+  } else if (fx.c.type == CO_STEPS) {
+    int i = step % 6;
+    memcpy(rgb, STEPS[((fx.c.rev ? 6 - i : i) + lroundf(shift * 6)) % 6], 3);
+  } else if (fx.c.type == CO_RANDOM) {           // always clearly different from the last one
+    Hue &h = rndHue[f];
+    if (h.step != step) { h.step = step; h.hue += 0.2f + 0.6f * (esp_random() / 4294967296.0f); h.hue -= floorf(h.hue); }
+    hueRgb(h.hue, rgb);
+  } else {                                       // two colors: every other fixture has the other one, and they swap
+    uint32_t c = (step + n) % 2 ? fx.c2 : fx.c1;
+    for (int i = 0; i < 3; i++) rgb[i] = c >> (16 - 8 * i);
+  }
+}
+
+// Brightness (0..1) of the n-th of cnt fixtures in the brightness effect
+float fxLevel(int n, int cnt) {
+  double cyc = beatPos / fx.d.beats;
+  if (fx.d.type == DI_CHASE) {                   // the light runs along the fixtures
+    int i = (uint32_t)floor(cyc) % cnt;
+    return (fx.d.rev ? cnt - 1 - i : i) == n;
+  }
+  float shift = (float)n / cnt * (fx.d.type == DI_WAVE ? 1 : fx.d.phase / 360.0f);   // the wave always runs along
+  float x = (float)(cyc - floor(cyc)) + (fx.d.rev ? shift : -shift);
+  return 0.5f + 0.5f * cosf(x * 2 * (float)M_PI);   // the first fixture is brightest on the beat
+}
+
+void applyLightAndMaster(uint8_t *o) {
+  int cntC = 0, cntD = 0, nC = 0, nD = 0;
+  auto inC = [](size_t f) { return fx.c.type && (fx.c.mask >> f & 1) && fixInfo[f].hasRgb; };
+  auto inD = [](size_t f) { return fx.d.type && (fx.d.mask >> f & 1) && fixInfo[f].hasLight; };
+  for (size_t f = 0; f < cfg.fx.size(); f++) { cntC += inC(f); cntD += inD(f); }
   for (size_t f = 0; f < cfg.fx.size(); f++) {
-    const FixInfo &i = fixInfo[f];
-    float level = 1;
-    if (fx.c.type != CO_OFF && (fx.c.mask >> f & 1) && i.hasLight) {
+    size_t a = cfg.fx[f].off, e = a + cfg.fx[f].ch.size();
+    if (inC(f)) {
       uint8_t rgb[3];
-      bool paint = false;
-      if (fx.c.type == CO_RAINBOW && i.hasRgb) { float h = ph + (float)n / cnt; hueRgb(h - floorf(h), rgb); paint = true; }
-      else if (fx.c.type == CO_PULSE) level = 0.5f + 0.5f * cosf(ph * 2 * (float)M_PI);   // brightest on the beat
-      else if (fx.c.type == CO_CHASE && cnt > 1) level = (int)(step % cnt) == n;           // the light runs along the fixtures
-      else if (fx.c.type == CO_CHASE && i.hasRgb) { memcpy(rgb, STEPS[step % 6], 3); paint = true; }   // one fixture: steps through colors
-      n++;
-      if (paint)
-        for (size_t c = cfg.fx[f].off, e = c + cfg.fx[f].ch.size(); c < e; c++) {
-          if (chKind[c] >= K_RED && chKind[c] <= K_BLUE) o[c] = rgb[chKind[c] - K_RED];
-          else if (chKind[c] == K_COLOR) o[c] = 0;
-        }
+      fxColor(f, nC++, cntC, rgb);
+      for (size_t c = a; c < e; c++) {
+        if (chKind[c] >= K_RED && chKind[c] <= K_BLUE) o[c] = rgb[chKind[c] - K_RED];
+        else if (chKind[c] == K_COLOR) o[c] = 0;
+      }
     }
-    float m = masterDim / 100.0f;
+    float level = inD(f) ? fxLevel(nD++, cntD) : 1, m = masterDim / 100.0f;
     if (level == 1 && masterDim == 100) continue;
-    for (size_t c = cfg.fx[f].off, e = c + cfg.fx[f].ch.size(); c < e; c++) {
+    for (size_t c = a; c < e; c++) {
       if (chKind[c] == K_LASER) o[c] = lroundf(o[c] * m);       // effects leave the laser alone, the master dimmer does not
-      else if (i.hasDimmer ? chKind[c] == K_DIMMER : chLight[c]) o[c] = lroundf(o[c] * m * level);
+      else if (fixInfo[f].hasDimmer ? chKind[c] == K_DIMMER : chLight[c]) o[c] = lroundf(o[c] * m * level);
     }
+  }
+}
+
+// The last step for the head: keeps it within the fixture's limits, then turns the direction around for one that is
+// mounted the other way. Everything before this works with positions as they are on the pad.
+void applyMounting(uint8_t *o) {
+  auto axis = [o](int c, int fine, uint8_t lo, uint8_t hi, bool inv) {
+    if (c < 0 || (lo == 0 && hi == 255 && !inv)) return;
+    float v = constrain(axisGet(o, c, fine), lo / 255.0f, hi / 255.0f);
+    axisSet(o, c, fine, inv ? 1 - v : v);
+  };
+  for (size_t f = 0; f < cfg.fx.size(); f++) {
+    const Fixture &x = cfg.fx[f];
+    const FixInfo &i = fixInfo[f];
+    axis(i.pan, i.panFine, x.panMin, x.panMax, x.panInv);
+    axis(i.tilt, i.tiltFine, x.tiltMin, x.tiltMax, x.tiltInv);
   }
 }
 
@@ -975,7 +1057,8 @@ void buildFrame() {
     memcpy(out, val, sizeof(out));
     applyFlash(out);
     applyMove(out);
-    applyColorAndMaster(out);
+    applyLightAndMaster(out);
+    applyMounting(out);
     // Blackout: only light-emitting channels go to 0, the head does not move
     for (auto &f : cfg.fx)
       for (size_t i = 0; i < f.ch.size(); i++) {
@@ -1549,6 +1632,32 @@ void setupWifi() {
   Serial.printf("AP: %s  ->  http://%s\n", cfg.apSsid.c_str(), WiFi.softAPIP().toString().c_str());
 }
 
+// ---------------------------------------------------------------- Status LED
+bool fsError = false;
+
+void statusLed(uint32_t now) {
+  static uint32_t shown = 0xFFFFFFFF, look = 0;
+  if (now - look < 50) return;
+  look = now;
+  bool show = playIdx >= 0, blink = (now / 500) & 1;
+#if CONFIG_IDF_TARGET_ESP32S3
+  uint32_t c = !cfg.led ? 0
+             : fsError || (!isnan(chipTemp) && chipTemp >= 85) ? 0x200000   // red: the storage failed, or it is too hot
+             : artActive() ? 0x181000                                       // yellow: Art-Net controls the lights
+             : show ? (blink ? 0x100018 : 0)                                // blinking purple: a show is running
+             : ws.count() ? 0x000020                                        // blue: a phone is connected
+             : 0x001000;                                                    // green: ready
+  if (c == shown) return;
+  shown = c;
+  for (uint8_t p : RGB_PINS) rgbLedWrite(p, c >> 16, c >> 8 & 255, c & 255);
+#else
+  uint32_t on = cfg.led && (show ? blink : ws.count() > 0);   // one color: blinks while a show runs, on while a phone is connected
+  if (on == shown || LED_PIN < 0) return;
+  shown = on;
+  digitalWrite(LED_PIN, on);
+#endif
+}
+
 // ---------------------------------------------------------------- setup / loop
 void setup() {
   Serial.begin(115200);
@@ -1557,7 +1666,7 @@ void setup() {
   digitalWrite(DMX_DE_PIN, HIGH);             // RS485 module always transmits
   mtx = xSemaphoreCreateMutex();
 
-  if (!LittleFS.begin(true)) Serial.println("LittleFS error!");
+  if (!LittleFS.begin(true)) { fsError = true; Serial.println("LittleFS error!"); }
   loadLangSum();
 
   rawConfig = readFile("/config.json", DEFAULT_CONFIG);
@@ -1614,8 +1723,7 @@ void loop() {
   }
   if (now - lastClean > 2000) { lastClean = now; ws.cleanupClients(); measure(); }
 
-  // LED: blinks while a show runs; on while a phone is connected
-  if (LED_PIN >= 0) digitalWrite(LED_PIN, playIdx >= 0 ? ((now / 250) & 1) : (ws.count() > 0));
+  statusLed(now);
 
   // Running fine for 10 s with WiFi and web server up: keep this version
   static bool good = false;

@@ -2,7 +2,7 @@
 
 🇬🇧 English: [manual.md](manual.md)
 
-Verzió: 1.17.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
+Verzió: 1.18.0. A telepítés és a bekötés a [README.hu.md](../README.hu.md) fájlban van.
 
 **Tartalom**
 
@@ -52,26 +52,29 @@ Az **Élő** fülön minden azonnal a lámpára megy.
 
 <img src="img/hu-pads.jpg" width="250" alt="Gyorsgombok">
 
-A *Gombok* fülön nagy gombok vannak, zene közbeni használatra. Nyomd meg az **Új gomb** gombot, és válaszd ki, mit indítson: jelenetet, show-t, mentett pozíciót vagy színt, mozgást vagy színeffektet. Megadhatod a nevét, a színét, effektnél a méretet és a sebességet is. Módosításhoz, áthelyezéshez vagy törléshez előbb a **Szerkesztés** gombot nyomd meg, így játék közben véletlenül semmi sem változik. Legfeljebb 48 gomb lehet, és a biztonsági mentésbe is bekerülnek.
+A *Gombok* fülön nagy gombok vannak, zene közbeni használatra. Nyomd meg az **Új gomb** gombot, és válaszd ki, mit indítson: jelenetet, show-t, mentett pozíciót vagy színt, mozgást, szín- vagy fényerőeffektet. Megadhatod a nevét, a színét, effektnél pedig mindent, amit az Effektek fülön is. Módosításhoz, áthelyezéshez vagy törléshez előbb a **Szerkesztés** gombot nyomd meg, így játék közben véletlenül semmi sem változik. Legfeljebb 48 gomb lehet, és a biztonsági mentésbe is bekerülnek.
 
 - *Bekapcsolva marad*: az első koppintás bekapcsolja, a második ki. Jelenetnél és show-nál a kikapcsolás azt jelenti, hogy a fény (a lézer is) kialszik és az effektek leállnak, a fej pedig ott marad, ahol van. Az világít a gombok közül, ami éppen megy.
 - *Nyomva tartva* (szaggatott keret): csak addig működik, amíg rajta van az ujjad, utána minden megy tovább, ahogy előtte, a futó show is. A nyomva tartott jelenet a fényt váltja, de a fejet nem mozdítja, ezért egy fehér jelenetből jó villanógomb lesz. Ha a telefon elveszti a kapcsolatot, az ESP32 kb. 2 másodpercen belül magától elengedi a gombot.
 - A mentett pozíció vagy szín addig marad, amíg mást nem választasz, a második koppintás nem kapcsolja ki.
-- Egy mozgás és egy színeffekt egyszerre is mehet, egy jelenet tetején. Előbb a jelenetet indítsd: a jelenet a saját effektjeit hozza, vagy leállítja őket, ha effekt nélkül mentetted.
+- Egy mozgás, egy szín- és egy fényerőeffekt egyszerre is mehet, egy jelenet tetején. Előbb a jelenetet indítsd: a jelenet a saját effektjeit hozza, vagy leállítja őket, ha effekt nélkül mentetted.
 - A nyomva tartós gombokkal gyorsan lehet villogtatni. A villogó fény fényérzékeny epilepsziásoknál rohamot válthat ki.
 
 ## 4. Effektek
 
-<img src="img/hu-effects.jpg" width="250" alt="Effektek">
+<img src="img/hu-effects.jpg" width="250" alt="Effektek"> <img src="img/hu-lightfx.jpg" width="250" alt="Effektek">
 
-Az *Effektek* fülön van minden, ami magától mozog vagy változik.
+Az *Effektek* fülön van minden, ami magától mozog vagy változik. Három fajtája van: *Mozgás*, *Színeffektek* és *Fényerőeffektek*. Mindegyikből egy futhat egyszerre, egymástól függetlenül, és mindegyik azokon a lámpákon fut, amelyek a gombja megnyomásakor ki voltak jelölve. Így a mozgófejes lámpák körözhetnek, miközben a PAR lámpákon szivárvány megy, és minden pulzál. A világító gombra újra koppintva csak az az effekt áll le.
 
 - A *Mozgás* az Élő fül padján beállított pont körül mozgatja a fejet, így a pad húzásával az egész alakzat arrébb megy. A sebességet az adja meg, hány ütés egy kör. A kör és a nyolcas akkor a legsimább, ha a pad középen áll, és a lámpa egyenesen felfelé (vagy lefelé) néz. Ilyenkor a kör egyszer körbemegy, majd ugyanúgy visszafelé, mert a pan nem tud a végtelenségig forogni. A pontos alakzatokhoz add meg a lámpa pan és tilt tartományát a *Beállítások → Lámpák* résznél (az alap lámpánál 450° és 180°).
 - A *Véletlen* a beállított ütésszámonként új, véletlen helyre viszi a fejet a pad pontja körül, majd ott megáll a következőig. A sebességét a *Sebesség: ennyi ütésenként új hely* sor adja meg: a 32 a leglassabb, a 2 a leggyorsabb. A *Tempó* és a *Fő sebesség* is hat rá. Gyorsgombnál a gomb szerkesztőjében állíthatod. A *Méret* adja meg, milyen messzire mehet. Több lámpánál mindegyik a saját útját járja.
-- *Színeffektek*: a *Szivárvány* végigmegy a színeken. A *Futófény* több lámpánál lámpáról lámpára fut, egyetlen RGB lámpánál hat színen lépked végig. A *Pulzálás* elhalványul és felerősödik, az ütésre a legfényesebb. A lézerhez egyik sem nyúl. Egy színgomb megnyomása leállítja a szivárványt.
+- *Színeffektek*, RGB lámpákhoz: a *Szivárvány* végigmegy a színeken. A *Színléptetés* hat színen ugrik végig. A *Véletlen színek* mindig újat választ, lámpánként mást. A *Két szín váltva* az általad kiválasztott két színt cserélgeti, a szomszédos lámpák ellentétesen váltanak. Egy színgomb megnyomása leállítja a színeffektet.
+- *Fényerőeffektek*: a *Pulzálás* elhalványul és felerősödik, az ütésre a legfényesebb. A *Futófény* egymás után gyújtja fel a lámpákat, a *Hullám* ugyanezt lágy átmenettel csinálja; ehhez a kettőhöz legalább két lámpa kell. A lézerhez egyik effekt sem nyúl.
+- Az *Eltolás a lámpák között* több kijelölt lámpánál jelenik meg. 0°-nál mind egyszerre csinálja ugyanazt, 360°-nál egyenletesen oszlanak el egy teljes körön. A *Hullám* mindig végigfut a lámpákon, ezért annál nincs ilyen csúszka.
+- A *Fordított irány* visszafelé futtatja az effektet: a kör a másik irányba forog, a futófény a másik végéről indul.
 - *Tempó*: koppints a gombra legalább 4-szer a zenére (40–240 BPM). Az utolsó tempót kikapcsolás után is megjegyzi.
 - A *Fő fényerő* az összes lámpa fényét szabályozza (a lézert is), a *Fő sebesség* az effektekét, az áttűnésekét és a show-két (10–200%). Kikapcsolás után mindkettő visszaáll 100%-ra, kivéve, ha az *Utolsó állapot* van beállítva induláskor.
-- Az effekt azokon a lámpákon fut, amelyek az effektgomb megnyomásakor ki voltak jelölve. A *Mentés jelenetként* a futó effekteket is elmenti, az effekt nélkül mentett jelenet pedig leállítja őket. Az 1.9 előtt mentett jelenetek nem változtatnak a futó effekteken.
+- A *Mentés jelenetként* a futó effekteket is elmenti, az effekt nélkül mentett jelenet pedig leállítja őket. Az 1.9 előtt mentett jelenetek nem változtatnak a futó effekteken.
 - A *Stop* gomb a show-t és az effekteket is leállítja. A gyors pulzálás fényérzékeny epilepsziásoknál rohamot válthat ki.
 
 ## 5. Paletták
@@ -152,7 +155,15 @@ Az utolsó állapot 3 másodperccel a változás után mentődik el, ezért az e
 
 <img src="img/hu-fixtures.jpg" width="250" alt="Több lámpa">
 
-*Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik.
+*Beállítások → Lámpák → Új lámpa*, majd válaszd ki a típusát a listából. A következő szabad címet magától kiosztja (13 csatornás lámpáknál például 1, 14, 27…). Ugyanezt a címet állítsd be a lámpán is. Az Élő fül tetején választhatod ki, melyik lámpá(ka)t vezérled. A jelenetek mindig az összes lámpa állapotát mentik. A BeamPad legfeljebb 16 lámpát és 512 csatornát kezel.
+
+**Irányfordítás és korlát**, minden pannel és tilttel rendelkező lámpánál:
+
+<img src="img/hu-mount.jpg" width="250" alt="Irányfordítás és korlát"> <img src="img/hu-limit.jpg" width="250" alt="A korlát a padon">
+
+- *Pan fordítva*, *Tilt fordítva*: ha a lámpa fejjel lefelé lóg, vagy a másik irányba néz. Így a pad húzásakor ugyanarra mozog, mint a többi.
+- *Pan korlát*, *Tilt korlát*: a fej ezeken az értékeken kívülre nem fordul, effekt közben sem. Az Élő fülön húzd a padot oda, ameddig még mehet, olvasd le a sarkában a két számot, és itt írd be. A padon szaggatott keret mutatja a megengedett területet.
+- Módosítás után nyomd meg a **Beállítások mentése** gombot. Egyik sem érvényes, amíg a QLC+ vezérli a lámpákat Art-Neten, és a legtöbb lámpa bekapcsoláskor magától is körbefordul. Biztonsági célra ezért ne hagyatkozz a korlátra.
 
 ## 12. Lámpatípusok és lámpaprofilok
 
@@ -182,6 +193,18 @@ A lámpa felkerül a listára, a típusa pedig a *Saját típusok* közé, ha va
 ## 14. Az ESP32 állapota
 
 A *Beállítások* alján, pár másodpercenként frissül. A hőmérsékletet a chip belsejében méri, ezért magasabb annál, amit a panelen érzel; bekapcsolt WiFi mellett 40–60 °C a megszokott. 70 °C-tól sárga, 85 °C-tól piros. A régebbi, sima ESP32-n a mérés csak tájékoztató, az ESP32-S3-ban rendes érzékelő van. Az *Utolsó indulás* megmutatja, miért indult el legutóbb: az „alacsony tápfeszültség” gyenge töltőre vagy kábelre utal.
+
+**Állapotjelző fény:** a panelen lévő kis fény mutatja, mit csinál éppen a BeamPad. A Beállítások alján kikapcsolható.
+
+| ESP32-S3 | Jelentése |
+|---|---|
+| Zöld | Működik, nincs telefon csatlakozva |
+| Kék | Telefon csatlakozik |
+| Villogó lila | Show fut |
+| Sárga | Az Art-Net (QLC+) vezérli a lámpákat |
+| Piros | Tárhelyhiba, vagy a chip legalább 85 °C-os |
+
+A sima ESP32-n egyetlen kék fény van: ha világít, telefon csatlakozik, ha villog, show fut. Azt a fény nem tudja jelezni, hogy a lámpa tényleg megkapja-e a DMX-jelet.
 
 ## 15. QLC+ használata
 
@@ -228,6 +251,8 @@ Tudnivalók a fájlhoz:
 | Magától újraindul | Nézd meg az *Utolsó indulás* sort ugyanott; az „alacsony tápfeszültség” gyenge töltőre vagy USB-kábelre utal |
 | A lámpa remeg, villódzik | 120 Ω lezáró a lánc végére; jó minőségű (DMX vagy mikrofon) kábel |
 | Rossz csatorna mozdul | Javítsd a csatornakiosztást a Beállításokban |
+| A fej az ellenkező irányba mozog | *Beállítások → Lámpák*: pipáld be a *Pan fordítva* vagy a *Tilt fordítva* jelölést |
+| Az állapotjelző fény nem világít | Egyes ESP32-S3 paneleken előbb össze kell forrasztani az „RGB” feliratú pontot |
 | Elfelejtett WiFi jelszó | A Serial Monitorban látszik a hálózat neve. Új feltöltés előtt az Arduino IDE-ben a *Tools → Erase All Flash: Enabled* opció mindent töröl, és visszaáll az alapértelmezett beampad123. |
 
 ## 18. Biztonság

@@ -1,35 +1,51 @@
-# BeamPad – ESP32 alapú lámpavezérlő iPhone-ról
+# BeamPad – ESP32 alapú DMX fényvezérlő telefonról
 
 🇬🇧 English: [README.md](README.md)
 
-Az ESP32 saját WiFi hálózatot hoz létre. Erre csatlakozik az iPhone, és egy böngészős felületről vezérli a DMX lámpá(ka)t. A jelenetek és a show-k az ESP32-n tárolódnak, így a show telefon nélkül is fut, akár bekapcsoláskor magától is elindulhat.
+**Önálló DMX fényvezérlő néhány olcsó alkatrészből.** A jelenetek, a show-k és az effektek az ESP32-n futnak, számítógép nélkül, sőt telefon nélkül is. Beállítani és élőben vezérelni a telefonod böngészőjéből tudod, az ESP32 saját WiFi hálózatán. Nem kell hozzá alkalmazásbolt és internet sem.
 
-**Tudás:**
-- élő vezérlés: pan/tilt egy érintőpaddal (16 bites finom mozgással), fényerő, színgombok, és minden csatorna külön csúszkán
-- **több lámpa**, mindegyik saját DMX címmel és csatornakiosztással. Egyenként vagy egyszerre („Mind”) vezérelhetők.
-- **csoportok és legyező**: egy koppintással több lámpát jelölsz ki, és egy csúszkával egyenletesen szétnyitod a fényüket vagy a színeiket
-- **lámpatípusok**: új lámpánál listából választhatsz a beépített típusok közül, és a saját csatornakiosztásaidat is elmentheted elnevezett típusként
-- **lámpaprofilok betöltése**: a QLC+ több mint 1700 lámpafájlja (`.qxf`) közvetlenül beolvasható
-- jelenetek mentése, előhívás áttűnéssel (0–5 mp)
-- show-k: jelenetek sorba fűzve, lépésenként áttűnési és kitartási idővel, ismétléssel
-- **paletták**: csak egy pozíciót vagy csak egy színt mentesz el, és szabadon kevered őket; a palettával készült jelenetek követik, ha megváltoztatod
-- **gyorsgombok**: nagy, színes gombok a kedvenc jeleneteidhez, show-idhoz, effektjeidhez és palettáidhoz; mindegyik bekapcsolva marad, vagy csak nyomva tartva működik
-- mozgáseffektek (kör, nyolcas, hullám, pásztázás, véletlen) és színeffektek (szivárvány, futófény, pulzálás) állítható mérettel és sebességgel, jelenetbe is menthetők
-- fő fényerő és fő sebesség, amelyek mindenre egyszerre hatnak
-- tap tempo: koppints a zenére, és az effektek követik az ütemet
-- **léptethető jelenetlista**: a show lépései időre mennek, vagy a nagy GO gombra várnak (például színdarabhoz); bármelyik show elindítható léptetve is
-- jelzi, ha egy show törölt jelenetet használ, és segít kijavítani
-- induláskor: egy kiválasztott show, vagy az **utolsó állapot** áramszünet után is
-- lézer gomb a színek között, ha a lámpának van „Lézer” típusú csatornája: egy nyomás be, még egy nyomás ki. A színektől független, de a „Ki” és a „Sötét” a lézert is lekapcsolja. Soha ne nézz a fénysugárba!
-- „Sötét” gomb (blackout), Stop gomb
-- Art-Net bemenet: ha kell, a QLC+ is tudja vezérelni WiFi-n keresztül
-- programfrissítés WiFi-n, a felületről vagy az Arduino IDE-ből (kábel nélkül)
-- az ESP32 állapota a Beállításokban: chip hőmérséklete, WiFi jelerősség, csatlakozott telefonok, memória, működési idő
-- biztonsági mentés letöltése és visszatöltése (.json)
-- több telefon egyszerre: amit az egyiken elmentesz, megjelenik a többin is
-- magyar és angol felület, a telefon nyelvéhez igazodik, a Beállításokban váltható. **Más nyelv nyelvi fájllal adható hozzá**, a kód módosítása nélkül ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
+<img src="docs/img/hu-live.jpg" width="200" alt="Élő vezérlés"> <img src="docs/img/hu-pads.jpg" width="200" alt="Gyorsgombok"> <img src="docs/img/hu-effects.jpg" width="200" alt="Effektek"> <img src="docs/img/hu-shows.jpg" width="200" alt="Show-k">
 
-**Alapértelmezett lámpa:** 13 csatornás „super mini moving head” (gyári leírás szerint):
+Általános DMX vezérlő, legfeljebb 16 lámpához, és a mozgófejes lámpákkal a legerősebb.
+
+## Mit tud
+
+**Élő vezérlés**
+- pan/tilt érintőpad (16 bites, ha a lámpának van finom csatornája), fényerő, színgombok, és minden csatorna külön csúszkán
+- **gyorsgombok**: nagy, színes gombok jelenetekhez, show-khoz, effektekhez és palettákhoz; bekapcsolva maradnak, vagy csak nyomva tartva működnek
+- **paletták**: csak egy pozíciót vagy csak egy színt mentesz el; a palettával készült jelenetek követik, ha megváltoztatod
+- **csoportok és legyező**: egy koppintással több lámpát jelölsz ki, és egyenletesen szétnyitod a fényüket vagy a színeiket
+- Sötét (a fej mozdítása nélkül), Stop, lézer gomb, fő fényerő és fő sebesség
+
+**Effektek**, **tap tempo** vagy beállított BPM szerint
+- mozgás: kör, nyolcas, hullám, pásztázás, véletlen
+- szín: szivárvány, színléptetés, véletlen színek, két szín váltva
+- fényerő: futófény, pulzálás, hullám
+- egy mozgás, egy szín- és egy fényerőeffekt **egyszerre futhat**, mindegyik a saját lámpáin, állítható mérettel, sebességgel, iránnyal és a lámpák közötti eltolással
+
+**Jelenetek és show-k**
+- jelenetek áttűnéssel (0–5 mp), a futó effekteket is megőrzik
+- show-k: jelenetek sorba fűzve, áttűnési és kitartási idővel, ismétléssel
+- **léptethető show**: a lépések egy nagy GO gombra várnak (például színdarabhoz)
+- induláskor: egy kiválasztott show, vagy az **utolsó állapot**, áramszünet után is
+
+**Lámpák**
+- beépített típusok, saját típusok, vagy a több mint 1700 **QLC+ lámpaprofil** (`.qxf`) bármelyike
+- **pan/tilt irányfordítás és korlát** lámpánként, ha a lámpa fejjel lefelé lóg, vagy valahová nem világíthat
+
+**Rendszer**
+- **Art-Net bemenet**: a QLC+ is vezérelheti a lámpákat WiFi-n
+- programfrissítés WiFi-n, biztonsági mentés és visszatöltés (.json), több telefon egyszerre
+- állapotjelző fény a panelen, az ESP32 állapota a Beállításokban (hőmérséklet, WiFi jelerősség, memória)
+- magyar és angol; **más nyelvhez csak egy nyelvi fájl kell** ([így fordíthatod le](docs/manual.hu.md#16-nyelv-és-fordítás))
+
+**Amit nem tud:** nincs hangvezérlés (az ütemet te koppintod be), nincsenek fizikai gombok és tolópotméterek, nincs MIDI és OSC, egy DMX univerzumot kezel (512 csatorna), és legfeljebb 16 lámpát, lámpánként 32 csatornával.
+
+**Minden funkció részletes leírása, képekkel: [kézikönyv](docs/manual.hu.md) ([PDF](docs/manual.hu.pdf)).**
+
+## Az alapértelmezett lámpa
+
+13 csatornás „super mini moving head” (gyári leírás szerint):
 1 Pan · 2 Tilt · 3 Mozgás sebesség · 4 Fényerő · 5 Strobo · 6 Piros · 7 Zöld · 8 Kék · 9 Fehér · 10 Lézer · 11 Fénygyűrű effekt · 12 Fénygyűrű sebesség · 13 Makró/mód.
 Más lámpához a Beállításokban szabadon átírható a csatornakiosztás. A lámpán a mód legyen **d512**, a cím pedig egyezzen a beállított kezdőcímmel.
 
@@ -50,7 +66,7 @@ Az árak nettók, 2026. decemberi állapot szerint.
 
 A sima ESP32 (WROOM-32 DevKit) is jó, ugyanezekkel a lábakkal.
 
-Opcionálisan használható helyette a [TTL-RS485-ISO-M-3.3V](https://www.hestore.hu/prod_10043939.html) izolált modul is. Ezen automatikus az adásirány, így a GPIO4-et nem kell bekötni.
+**Izolált modul (nem kötelező):** a fenti modul közvetlenül köti össze az ESP32-t a DMX vonallal, ezért egy hibás lámpa vagy két konnektor közti feszültségkülönbség tönkreteheti az ESP32-t. Egy galvanikusan leválasztott modul ettől megvédi. Több lámpánál, hosszú kábelnél vagy idegen helyszínen érdemes, egy otthoni lámpához nem szükséges. Ilyen a [TTL-RS485-ISO-M-3.3V](https://www.hestore.hu/prod_10043939.html). Ezen automatikus az adásirány, így a GPIO4-et nem kell bekötni. A BeamPaddel még nincs kipróbálva; a DMX-hez 250 kbit/s sebességet kell bírnia, ezt a termékoldala nem írja.
 
 ---
 
@@ -78,7 +94,7 @@ Lásd: **wiring.hu.svg**
 - **USB-töltővel (javasolt):** a töltő kábelét az S3 **„COM”** (vagy „UART”) feliratú USB-C aljzatába dugd.
 - **Beépített HLK tápmodullal:** a modul +5V kimenete az ESP32 **5V** lábára megy, a −V kimenete a **GND**-re. A 230 V-os oldalt a dobozban jól szigeteld el, tegyél bele kábelrögzítőt és egy kis biztosítékot (pl. 0,5 A lassú). Közben ne dugd az USB-t a számítógépbe, amíg a 230 V is rá van kötve.
 
-**DMX lánc:** ESP32 doboz → DMX kábel → 1. lámpa DMX IN → 1. lámpa DMX OUT → 2. lámpa DMX IN → … A lánc utolsó lámpájának DMX OUT aljzatába mehet a 120 Ω-os lezáró (egy XLR apa dugóban a 2-es és 3-as tű közé forrasztva). Egy lámpánál, rövid kábellel általában nem kell.
+**DMX lánc:** ESP32 doboz → DMX kábel → 1. lámpa DMX IN → 1. lámpa DMX OUT → 2. lámpa DMX IN → … A lánc utolsó lámpájának DMX OUT aljzatába mehet a 120 Ω-os lezáró (egy XLR apa dugóban a 2-es és 3-as tű közé forrasztva). Egy lámpánál, rövid kábellel általában nem kell. A BeamPad legfeljebb 16 lámpát kezel (maga a DMX vonal 32 eszközt enged).
 
 > Ha a lámpa egyáltalán nem reagál, **cseréld fel az A és B vezetéket**. A modulgyártók nem egységesen jelölik őket.
 
@@ -126,7 +142,7 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 ⚠️ Több hasonló nevű könyvtár is van (pl. *me-no-dev* vagy *lacamera* készítőtől). Mindig az **ESP32Async** készítőjűt válaszd. Ha rákérdez a függőségekre, nyomd meg az **INSTALL ALL**-t.
 
 ### 3.4 A program megnyitása
-1. Csomagold ki a zip-et (Windowson: jobb klikk → „Az összes kibontása”).
+1. Töltsd le a zipet a [legújabb kiadásból](https://github.com/W00D00/beampad/releases/latest), és csomagold ki (Windowson: jobb klikk → „Az összes kibontása”).
 2. **File → Open…**, és nyisd meg a `beampad/beampad.ino` fájlt.
    Felül három fül jelenik meg: `beampad.ino`, `index_html.h`, `main.cpp`.
 
@@ -160,7 +176,7 @@ A bal oldali sávban kattints a **Library Manager**-re (harmadik, könyves ikon)
 
 Csak egy böngésző kell hozzá, számítógépen vagy telefonon. Kábel és Arduino IDE nem kell. Ha 1.7.0-nál régebbi verzió fut az ESP32-n, először egyszer USB-n kell frissíteni (3.4–3.6).
 
-1. **Töltsd le a fájlt**, amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. A zipben is benne vannak, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
+1. **Töltsd le a fájlt** a [legújabb kiadásból](https://github.com/W00D00/beampad/releases/latest), amíg van interneted. ESP32-S3-hoz a `beampad-X.Y.Z-esp32s3.bin`, sima ESP32-höz a `beampad-X.Y.Z-esp32.bin` kell. A zipben is benne vannak, a `firmware` mappában. Magát a `.bin` fájlt ne csomagold ki és ne nyisd meg. A számítógépen a *Letöltések* mappába kerül, iPhone-on a *Fájlok → Letöltések* mappába.
 2. **Csatlakozz a `BeamPad` WiFi-re** (alapból `beampad123` a jelszava). Ha azt írja, hogy nincs internet, maradj csatlakozva. Ha az ESP32 az otthoni WiFi-n is rajta van, maradhatsz azon is.
 3. **Nyisd meg a felületet** a böngészőben: **http://192.168.4.1** (otthoni WiFi-n: **http://beampad.local**).
 4. Menj a **Beállítások** fülre, és görgess le a **Program frissítése** részhez.
@@ -228,6 +244,8 @@ Ha magad készítenél `.bin` fájlt: *Sketch → Export Compiled Binary*, majd 
 | Magától újraindul | Nézd meg az *Utolsó indulás* sort ugyanott; az „alacsony tápfeszültség” gyenge töltőre vagy USB-kábelre utal |
 | A lámpa remeg, villódzik | 120 Ω lezáró a lánc végére; jó minőségű (DMX vagy mikrofon) kábel |
 | Rossz csatorna mozdul | Javítsd a csatornakiosztást a Beállításokban |
+| A fej az ellenkező irányba mozog | *Beállítások → Lámpák*: pipáld be a *Pan fordítva* vagy a *Tilt fordítva* jelölést |
+| Az állapotjelző fény nem világít | Egyes ESP32-S3 paneleken előbb össze kell forrasztani az „RGB” feliratú pontot |
 | Elfelejtett WiFi jelszó | A Serial Monitorban látszik a hálózat neve. Új feltöltés előtt az Arduino IDE-ben a *Tools → Erase All Flash: Enabled* opció mindent töröl, és visszaáll az alapértelmezett beampad123. |
 
 ---
